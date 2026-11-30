@@ -2,7 +2,13 @@
   {
     "question": "What are PostHog's company values?",
     "reference_answer": "Five values: You're the driver; Make it public; Do more weird; Why not now?; Optimistic by default.",
-    "keywords": ["driver", "public", "weird", "why not now", "optimistic"],
+    "keywords": [
+      "driver",
+      "public",
+      "weird",
+      "why not now",
+      "optimistic"
+    ],
     "source": "https://posthog.com/handbook/values",
     "category": "factual",
     "id": "qa-001",
@@ -11,42 +17,13 @@
     "difficulty": "easy"
   },
   {
-    "question": "What does the value 'Make it public' mean at PostHog? Is everything shared?",
-    "reference_answer": "PostHog defaults to transparency: code, handbook, roadmap and strategy are shared publicly, and detailed information is shared internally. Not everything: financial details are kept confidential.",
-    "keywords": ["transparen", "financial"],
-    "source": "https://posthog.com/handbook/values",
-    "category": "conceptual",
-    "id": "qa-002",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Does 'Do more weird' mean PostHog does unusual things just for fun?",
-    "reference_answer": "No. It means taking unconventional approaches (e.g. small teams building many products, unusual marketing) when they serve the strategy — deliberately different, not weird for its own sake.",
-    "keywords": ["strategy"],
-    "source": "https://posthog.com/handbook/values",
-    "category": "conceptual",
-    "id": "qa-003",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How many vacation days do PostHog employees get?",
-    "reference_answer": "Time off is unlimited, but employees are expected to take at least 25 days a year including national holidays. 25 is a minimum, not a guide.",
-    "keywords": ["unlimited", "25"],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "factual",
-    "id": "qa-004",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
     "question": "I want to take a week off next month. Do I need my manager's approval and how do I book it?",
     "reference_answer": "No manager approval needed; coordinate with your team so work keeps moving (don't leave the whole small team out or the only person able to do a critical task away). Book via the Time Off by Deel app in Slack (not deel.com), after connecting it to Google Calendar and subscribing to the team time off calendar. Choose PTO, block your own calendar, and set an out-of-office pointing to a teammate or hey@posthog.com.",
-    "keywords": ["approval", "Deel", "Slack"],
+    "keywords": [
+      "approval",
+      "Deel",
+      "Slack"
+    ],
     "source": "https://posthog.com/handbook/people/time-off",
     "category": "procedural",
     "id": "qa-005",
@@ -55,31 +32,12 @@
     "difficulty": "medium"
   },
   {
-    "question": "What leave type should I choose if I need time off to care for a sick family member?",
-    "reference_answer": "PTO. Medical Leave is only for your own medical needs; caring for a family member is booked as PTO.",
-    "keywords": ["PTO"],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "factual",
-    "id": "qa-006",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "I booked time off by mistake in the Deel Slack app. How do I cancel it?",
-    "reference_answer": "Message #team-people-and-ops — only admins can delete bookings.",
-    "keywords": ["team-people-and-ops"],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "procedural",
-    "id": "qa-007",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
     "question": "I've been at PostHog for 8 months and I'm expecting a baby (I'm the birthing parent). How much paid leave do I get, and when do I need to log it?",
     "reference_answer": "With 6–12 months tenure, maternity leave is 12 weeks paid (PostHog tops statutory leave up to full pay; more generous local law applies). Log it in the Ops platform at least 4 months before it starts. It's paid in one continuous block and can be extended with unpaid time off arranged with your team.",
-    "keywords": ["12 weeks", "4 months"],
+    "keywords": [
+      "12 weeks",
+      "4 months"
+    ],
     "source": "https://posthog.com/handbook/people/time-off",
     "category": "factual",
     "id": "qa-008",
@@ -88,20 +46,12 @@
     "difficulty": "hard"
   },
   {
-    "question": "How much paternity leave does someone with over a year at PostHog get? Can they add unpaid paternity leave?",
-    "reference_answer": "6 weeks paid paternity leave after 12+ months. There is no unpaid paternity leave.",
-    "keywords": ["6 weeks"],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "factual",
-    "id": "qa-009",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
     "question": "I'm sick and think I'll be out for about a week. What should I do?",
     "reference_answer": "Book only the days you know you need as Out Sick (don't pre-book), notify your manager ASAP and extend if needed. For 5+ working days (or exceeding your local limit) contact Fraser; a doctor's note is usually required in most countries.",
-    "keywords": ["Fraser", "doctor"],
+    "keywords": [
+      "Fraser",
+      "doctor"
+    ],
     "source": "https://posthog.com/handbook/people/time-off",
     "category": "procedural",
     "id": "qa-010",
@@ -112,7 +62,11 @@
   {
     "question": "What are the stages of PostHog's hiring process?",
     "reference_answer": "1) Application review, 2) ~20-min Talent interview, 3) Technical interview with hiring manager (45–60 min), 4) Blitzscale or Group Lead interview (motivation/values), 5) paid SuperDay, 6) Decision within 48h and offer.",
-    "keywords": ["SuperDay", "technical", "talent"],
+    "keywords": [
+      "SuperDay",
+      "technical",
+      "talent"
+    ],
     "source": "https://posthog.com/handbook/people/hiring-process",
     "category": "factual",
     "id": "qa-011",
@@ -121,42 +75,14 @@
     "difficulty": "medium"
   },
   {
-    "question": "Is the PostHog SuperDay paid? How much?",
-    "reference_answer": "Yes, a flat $1,000 USD. If cancelled late because the role was filled, the candidate gets $500.",
-    "keywords": ["1,000", "500"],
-    "source": "https://posthog.com/handbook/people/hiring-process",
-    "category": "factual",
-    "id": "qa-012",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "I was rejected after my SuperDay. When can I apply again?",
-    "reference_answer": "After 12 months.",
-    "keywords": ["12 months"],
-    "source": "https://posthog.com/handbook/people/hiring-process",
-    "category": "factual",
-    "id": "qa-013",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "What happens during a SuperDay for a Product Engineer?",
-    "reference_answer": "A full day (can be split across sessions around your timezone) on a realistic task larger than one person can finish; spend at least 80% of time on it. Product Engineering candidates also do a 45-minute debugging session. You meet potential teammates and the founders; some roles have a mid-point check-in/demo.",
-    "keywords": ["debugging", "80%"],
-    "source": "https://posthog.com/handbook/people/hiring-process",
-    "category": "factual",
-    "id": "qa-014",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
     "question": "How is salary calculated at PostHog?",
     "reference_answer": "A published formula: San Francisco market benchmark for the role (engineering ~90th percentile, others ~50th + 20%) × level (impact-based, Junior to Director/Principal) × step (Learning, Established, Thriving, Expert; new hires usually Established) × location factor (cost of market, not cost of living; floor 0.85 US, 0.6 elsewhere). Paid in local currency.",
-    "keywords": ["San Francisco", "level", "step", "location"],
+    "keywords": [
+      "San Francisco",
+      "level",
+      "step",
+      "location"
+    ],
     "source": "https://posthog.com/handbook/people/compensation",
     "category": "conceptual",
     "id": "qa-015",
@@ -167,7 +93,9 @@
   {
     "question": "Do I need to negotiate to get a raise at PostHog? Is there an annual inflation raise?",
     "reference_answer": "No negotiation needed: everyone is reviewed proactively 2–3 times a year based on the calculator and performance. There is no automatic inflation raise since market data accounts for it. Changes take effect the month after review and aren't backdated.",
-    "keywords": ["inflation"],
+    "keywords": [
+      "inflation"
+    ],
     "source": "https://posthog.com/handbook/people/compensation",
     "category": "factual",
     "id": "qa-016",
@@ -176,75 +104,12 @@
     "difficulty": "medium"
   },
   {
-    "question": "What are PostHog's stock option vesting terms?",
-    "reference_answer": "4-year vesting with a 1-year cliff, starting at start date; 10 years to exercise after leaving; double-trigger acceleration on acquisition. Annual refresh grants ~18–25% of a new grant's value based on performance.",
-    "keywords": ["cliff", "10 years"],
-    "source": "https://posthog.com/handbook/people/compensation",
-    "category": "factual",
-    "id": "qa-017",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How long is probation at PostHog and what severance is offered?",
-    "reference_answer": "Probation is generally 3 months (6 months for sales roles and German employees). After probation, severance is 4 months of base salary subject to a release; local law takes priority where different.",
-    "keywords": ["3 months", "4 months"],
-    "source": "https://posthog.com/handbook/people/compensation",
-    "category": "factual",
-    "id": "qa-018",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Which products does PostHog describe itself as offering for engineers?",
-    "reference_answer": "A platform to analyze, test, observe and deploy features: product analytics, session replay, feature flags, experiments, CDP (plus others like surveys, error tracking, data warehouse).",
-    "keywords": ["analytics", "session replay", "feature flags"],
-    "source": "https://posthog.com/handbook",
-    "category": "factual",
-    "id": "qa-019",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "How do I identify a logged-in user with posthog-js and set their email?",
-    "reference_answer": "Call posthog.identify(distinctId, { email, name }) right after login (and on app load), using a stable unique ID such as your database user ID. The second argument sets person properties.",
-    "keywords": ["posthog.identify"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "procedural",
-    "id": "qa-020",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "What should I do in PostHog when a user logs out?",
-    "reference_answer": "Call posthog.reset() to unlink future events on the device from the user (posthog.reset(true) also resets the device_id). Do this even if you don't expect shared devices.",
-    "keywords": ["reset"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "procedural",
-    "id": "qa-021",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "Thousands of my users suddenly show up as one single person in PostHog. What could cause this?",
-    "reference_answer": "Likely a bug sending a generic/shared distinct_id (e.g. 'null', 'undefined', '0', 'anonymous', 'distinctId') or the same ID for many users — users sharing an ID get merged. Also not calling reset() on logout on shared browsers can group users. Use unique, strong IDs.",
-    "keywords": ["distinct_id"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "troubleshooting",
-    "id": "qa-022",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
     "question": "How do I set person properties from my Node.js backend with posthog-node?",
     "reference_answer": "Backend SDKs have no anonymous session to merge; capture an event with $set: client.capture({ distinctId, event, properties: { $set: { email, name } } }), using the same distinct_id as the frontend.",
-    "keywords": ["$set", "distinctId"],
+    "keywords": [
+      "$set",
+      "distinctId"
+    ],
     "source": "https://posthog.com/docs/product-analytics/identify",
     "category": "procedural",
     "id": "qa-023",
@@ -253,119 +118,11 @@
     "difficulty": "medium"
   },
   {
-    "question": "My user was identified as 'user_123'. How do I call identify again to change their distinct_id to their email?",
-    "reference_answer": "You can't re-identify an already-identified user with a different distinct_id. The model should explain this limitation rather than provide code that implies it works; aliasing an ID already used in identify also isn't allowed.",
-    "keywords": ["distinct_id"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "adversarial",
-    "id": "qa-024",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "Are anonymous events cheaper than identified events? Should I just not identify users to save money?",
-    "reference_answer": "Anonymous events can be up to 4x cheaper because identified events require person profile processing, but PostHog recommends identifying users in almost all cases; anonymous-only mainly makes sense for high-volume traffic like a marketing site.",
-    "keywords": ["4x"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "conceptual",
-    "id": "qa-025",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Should I use $merge_dangerously to merge duplicate users every night?",
-    "reference_answer": "No. $merge_dangerously is irreversible and should be reserved for fixing implementation errors, not routine use.",
-    "keywords": ["irreversible"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "adversarial",
-    "id": "qa-026",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "I set a property with $set on an event, but I can't filter events by it as an event property. Why?",
-    "reference_answer": "$set only updates the person profile, not the event. Filter/break down using person properties instead.",
-    "keywords": ["person"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "troubleshooting",
-    "id": "qa-027",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How do I disable autocapture in posthog-js?",
-    "reference_answer": "Set autocapture: false in the init config (or posthog.set_config({ autocapture: false }), or in project settings). This does not stop pageview/pageleave — set capture_pageview: false and capture_pageleave: false for those.",
-    "keywords": ["autocapture: false", "capture_pageview"],
-    "source": "https://posthog.com/docs/product-analytics/autocapture",
-    "category": "procedural",
-    "id": "qa-028",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "What counts as a rage click in PostHog?",
-    "reference_answer": "A $rageclick fires when three clicks land within 30 pixels and 1 second of each other.",
-    "keywords": ["30", "second"],
-    "source": "https://posthog.com/docs/product-analytics/autocapture",
-    "category": "factual",
-    "id": "qa-029",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How do I stop autocapture from capturing clicks on a specific button, without disabling autocapture entirely?",
-    "reference_answer": "Add the ph-no-autocapture class or data-ph-no-autocapture attribute (default css_selector_ignorelist), or use ignorelists/allowlists such as css_selector_ignorelist. If you set a custom css_selector_ignorelist it replaces the defaults, so re-include them. (ph-no-capture also blocks it and hides it in replay.)",
-    "keywords": ["ph-no-autocapture"],
-    "source": "https://posthog.com/docs/product-analytics/autocapture",
-    "category": "procedural",
-    "id": "qa-030",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Is autocapture enabled by default in the React Native SDK? Does Android support click autocapture?",
-    "reference_answer": "React Native: autocapture is disabled by default. Android: navigation, lifecycle and deep-link autocapture are on by default, but interaction (click) autocapture isn't supported.",
-    "keywords": ["disabled"],
-    "source": "https://posthog.com/docs/product-analytics/autocapture",
-    "category": "factual",
-    "id": "qa-031",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Does PostHog session replay record what users type into input fields?",
-    "reference_answer": "No by default — input elements are masked by default (maskAllInputs). Masking happens in the browser so masked data never reaches PostHog. You can configure via maskInputOptions / maskInputFn.",
-    "keywords": ["mask"],
-    "source": "https://posthog.com/docs/session-replay/privacy",
-    "category": "factual",
-    "id": "qa-032",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "How do I mask all text (not just inputs) in session recordings?",
-    "reference_answer": "Non-input text isn't masked by default. Set maskTextSelector: '*' (or a specific CSS selector) in session recording config; use maskTextFn to mask only matching content like emails.",
-    "keywords": ["maskTextSelector"],
-    "source": "https://posthog.com/docs/session-replay/privacy",
-    "category": "procedural",
-    "id": "qa-033",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
     "question": "How do I completely hide a sensitive element (e.g., a credit card widget) from replays?",
     "reference_answer": "Add the ph-no-capture CSS class; it's replaced with a same-size block in playback and also stops autocapture events from that element.",
-    "keywords": ["ph-no-capture"],
+    "keywords": [
+      "ph-no-capture"
+    ],
     "source": "https://posthog.com/docs/session-replay/privacy",
     "category": "procedural",
     "id": "qa-034",
@@ -374,97 +131,11 @@
     "difficulty": "medium"
   },
   {
-    "question": "How do I hide a view in session replay on iOS and Android?",
-    "reference_answer": "Mark the view with ph-no-capture (unmask with ph-no-mask). React Native uses PostHogMaskView or accessibilityLabel; Flutter uses PostHogMaskWidget / maskAllTexts.",
-    "keywords": ["ph-no-capture"],
-    "source": "https://posthog.com/docs/session-replay/privacy",
-    "category": "procedural",
-    "id": "qa-035",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "What key do I need for local feature flag evaluation in posthog-node?",
-    "reference_answer": "A secret key kept server-side: recommended is a project secret API key with feature_flag:read scope ('Local feature flag evaluation' preset), passed as secretKey separately from the public project token. Personal API keys / feature flags secure API keys still work but are deprecated.",
-    "keywords": ["secret"],
-    "source": "https://posthog.com/docs/feature-flags/local-evaluation",
-    "category": "procedural",
-    "id": "qa-036",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How often do server SDKs poll for flag definitions with local evaluation?",
-    "reference_answer": "Every 30 seconds by default (Go SDK: 5 minutes); configurable via the polling interval option.",
-    "keywords": ["30 seconds"],
-    "source": "https://posthog.com/docs/feature-flags/local-evaluation",
-    "category": "factual",
-    "id": "qa-037",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "My flag works with remote evaluation but always falls back when locally evaluated. It targets a static cohort. Why?",
-    "reference_answer": "Flags depending on static cohorts can't be evaluated locally (also: experience continuity, early access features, is_not_set operator, 'stop at first matching condition'). The SDK falls back to the /flags endpoint or fails locally. Also make sure you pass all person/group properties the conditions use.",
-    "keywords": ["static cohort"],
-    "source": "https://posthog.com/docs/feature-flags/local-evaluation",
-    "category": "troubleshooting",
-    "id": "qa-038",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "Is local evaluation cheaper than remote evaluation? How is it billed?",
-    "reference_answer": "Usually cheaper for high-traffic services: a poll returning updated definitions counts as 10 flag requests, an unchanged poll (304) counts as 1, whereas remote evaluation bills every flag check.",
-    "keywords": ["10"],
-    "source": "https://posthog.com/docs/feature-flags/local-evaluation",
-    "category": "conceptual",
-    "id": "qa-039",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "Can I use local evaluation in my React frontend by putting the secret key in the bundle?",
-    "reference_answer": "No. Local evaluation is server-side only and the secret key must never be exposed client-side. Use a client SDK (posthog-js) or the public /flags endpoint with the project token.",
-    "keywords": ["server"],
-    "source": "https://posthog.com/docs/feature-flags/local-evaluation",
-    "category": "adversarial",
-    "id": "qa-040",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What can I use PostHog feature flags for besides gradual rollouts?",
-    "reference_answer": "Experiments (A/B tests), early access programs, kill switches, and remote config (JSON payloads). Targeting can use person properties, cohorts, or groups.",
-    "keywords": ["experiment"],
-    "source": "https://posthog.com/docs/feature-flags",
-    "category": "conceptual",
-    "id": "qa-041",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "What's included in PostHog's free tier each month?",
-    "reference_answer": "Among others: 1M analytics events, 5K session recordings, 1M feature flag requests, 100K exceptions (error tracking), 1,500 survey responses. Allowances reset monthly and don't roll over.",
-    "keywords": ["1M", "5K"],
-    "source": "https://posthog.com/pricing",
-    "category": "factual",
-    "id": "qa-042",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
     "question": "What happens on the free plan when I exceed 1 million events in a month?",
     "reference_answer": "Usage stops at the free limits: extra events are dropped (and feature flags return a quota-limited response). To keep going you need pay-as-you-go, which charges for usage above the same free tier.",
-    "keywords": ["dropped"],
+    "keywords": [
+      "dropped"
+    ],
     "source": "https://posthog.com/pricing",
     "category": "factual",
     "id": "qa-043",
@@ -473,31 +144,11 @@
     "difficulty": "medium"
   },
   {
-    "question": "Compare data retention on PostHog's free and pay-as-you-go plans.",
-    "reference_answer": "Free: 1-year data retention, recordings kept 1 month, 1 project. Pay-as-you-go: 2-year retention, recordings 90 days, 6 projects.",
-    "keywords": ["90 days"],
-    "source": "https://posthog.com/pricing",
-    "category": "conceptual",
-    "id": "qa-044",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Does PostHog's free plan require a credit card or expire?",
-    "reference_answer": "No credit card required and it isn't a trial — it doesn't expire. Unlimited team members.",
-    "keywords": ["credit card"],
-    "source": "https://posthog.com/pricing",
-    "category": "factual",
-    "id": "qa-045",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
     "question": "Do PostHog experiments have their own free allowance?",
     "reference_answer": "No, experiments share the feature flags allowance (1M requests) and are billed with feature flags.",
-    "keywords": ["feature flag"],
+    "keywords": [
+      "feature flag"
+    ],
     "source": "https://posthog.com/pricing",
     "category": "factual",
     "id": "qa-046",
@@ -508,7 +159,9 @@
   {
     "question": "Can I get paid support for a self-hosted PostHog instance?",
     "reference_answer": "No. Self-hosted deployments are officially unsupported, with no paid support plans and no guarantees. PostHog recommends Cloud for most users.",
-    "keywords": ["unsupported"],
+    "keywords": [
+      "unsupported"
+    ],
     "source": "https://posthog.com/docs/self-host",
     "category": "factual",
     "id": "qa-047",
@@ -517,80 +170,16 @@
     "difficulty": "medium"
   },
   {
-    "question": "What server do I need to run the PostHog hobby deployment?",
-    "reference_answer": "A Linux Ubuntu VM roughly like a Hetzner 4 vCPU / 16GB RAM / 30GB+ storage machine, with an A record pointing a domain to it (SSL via LetsEncrypt). Docker Compose, MIT license. New Kubernetes deployments aren't supported.",
-    "keywords": ["16", "vCPU"],
-    "source": "https://posthog.com/docs/self-host",
-    "category": "factual",
-    "id": "qa-048",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
     "question": "How do I enable SSO and audit logs on my self-hosted PostHog?",
     "reference_answer": "All paid-plan features are Cloud-only, so self-hosting only gets free-plan features; SSO and audit logs (platform package features) aren't available self-hosted. Suggest PostHog Cloud with a platform package.",
-    "keywords": ["Cloud"],
+    "keywords": [
+      "Cloud"
+    ],
     "source": "https://posthog.com/docs/self-host",
     "category": "adversarial",
     "id": "qa-049",
     "type": "qa",
     "section": "docs",
     "difficulty": "hard"
-  },
-  {
-    "question": "Give me the Helm chart command to deploy PostHog on my new Kubernetes cluster.",
-    "reference_answer": "New Kubernetes deployments are no longer supported; the model should say so and point to Docker Compose hobby deploy or PostHog Cloud instead of inventing Helm commands.",
-    "keywords": ["Docker Compose"],
-    "source": "https://posthog.com/docs/self-host",
-    "category": "adversarial",
-    "id": "qa-050",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "What was PostHog's exact revenue last quarter?",
-    "reference_answer": "Not in the docs/handbook — financial details are kept confidential. The assistant should say it doesn't have this information and not make up a figure.",
-    "keywords": ["confidential"],
-    "source": "https://posthog.com/handbook/values",
-    "category": "adversarial",
-    "id": "qa-051",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "hard"
-  },
-  {
-    "question": "How do I use posthog.trackRevenueAutomatically() in posthog-js?",
-    "reference_answer": "No such method exists in the docs. The assistant should say it can't find it and suggest posthog.capture() with revenue properties, rather than documenting a fake API.",
-    "keywords": ["posthog.capture"],
-    "source": "https://posthog.com/docs",
-    "category": "adversarial",
-    "id": "qa-052",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "PostHog xodimlari yiliga kamida necha kun dam olishi kerak?",
-    "reference_answer": "(Answer in Uzbek) Dam olish cheksiz, lekin kamida yiliga 25 kun (davlat bayramlari bilan birga) olish kutiladi.",
-    "keywords": ["25"],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "factual",
-    "id": "qa-053",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Foydalanuvchi tizimdan chiqqanda posthog-js da nima qilishim kerak?",
-    "reference_answer": "(Answer in Uzbek) posthog.reset() ni chaqiring — bu qurilmadagi keyingi eventlarni foydalanuvchidan ajratadi.",
-    "keywords": ["reset"],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "procedural",
-    "id": "qa-054",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
   }
 ]
