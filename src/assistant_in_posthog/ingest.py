@@ -54,7 +54,8 @@ def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None):
     # Strip inline Markdown (`code`, **bold**, \[ escapes, curly quotes) so stored text matches plain-text searches
     htmlData["content"] = normalize_text(htmlData["content"])
     chunks = split_text.split_text_into_chunks(htmlData["content"], chunk_size=chunkSize, chunk_overlap=chunkOverlap)
-    chunks = split_text.add_title_to_chunks(chunks, htmlData["title"])
+    # Each chunk starts with "title > section > subsection" so it carries the context of the headings above it
+    chunks = split_text.add_heading_path_to_chunks(htmlData["content"], chunks, htmlData["title"])
     return htmlData, chunks, time.perf_counter() - pageStart
 
 
@@ -168,6 +169,6 @@ def main(indexUrl, pathPrefix, section, dbDirectory, embedding, maxWorkers=8, ch
 
 if __name__ == "__main__":
     for section, (indexUrl, pathPrefix) in SECTION_SOURCES.items():
-        main(indexUrl, pathPrefix, section, DB_NAME, embedding, maxWorkers=1, optimizeLlm=optimizeLlm)
+        main(indexUrl, pathPrefix, section, DB_NAME, embedding, maxWorkers=2, optimizeLlm=optimizeLlm)
 
 # print(clean_html_from_given_link("https://posthog.com/handbook", timeout=30))
