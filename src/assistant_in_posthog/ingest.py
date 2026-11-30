@@ -272,6 +272,6 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
 
 if __name__ == "__main__":
     for section, sources in SECTION_SOURCES.items():
-        main(sources, section, DB_NAME, embedding, maxWorkers=2, optimizeLlm=optimizeLlm)
+        main(sources, section, DB_NAME, embedding, maxWorkers=4, optimizeLlm=optimizeLlm)
 
 # print(clean_html_from_given_link("https://posthog.com/handbook", timeout=30))
