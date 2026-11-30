@@ -32,6 +32,9 @@ def combined_question(question: str, history: list[GradioChatHistory] = []) -> s
     return prior + "\n" + question
 
 
+RERANK_BATCH_SIZE = 8
+
+
 def rerank_context(question: str, docs: list[Document], reranker: CrossEncoder) -> list[Document]:
     """
     Score every doc against question with the cross-encoder reranker and return
@@ -41,7 +44,9 @@ def rerank_context(question: str, docs: list[Document], reranker: CrossEncoder) 
         return docs
 
     try:
-        ranked = reranker.rank(question, [doc.page_content for doc in docs])
+        # Small batches: on Apple Silicon the GPU shares memory with Ollama, and a batch of
+        # 32 chunks of up to 1024 tokens ran out of it
+        ranked = reranker.rank(question, [doc.page_content for doc in docs], batch_size=RERANK_BATCH_SIZE)
     except Exception as e:
         print(f"Rerank failed, keeping retriever order: {type(e).__name__}: {e}")
         return docs
