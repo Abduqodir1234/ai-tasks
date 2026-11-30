@@ -82,11 +82,28 @@ optimizeLlm = ChatOllama(
 )
 
 
-def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None):
-    """Download, clean, optionally rewrite with optimizeLlm, and split one page. Runs in a worker thread."""
+class DuplicatePage(Exception):
+    """A link that redirects to a page that is ingested on its own, so storing it would add the same chunks twice."""
+
+    def __init__(self, link, url):
+        super().__init__(f"{link} redirects to {url}, which is ingested on its own")
+        self.url = url
+
+
+def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None, knownUrls=frozenset()):
+    """
+    Download, clean, optionally rewrite with optimizeLlm, and split one page. Runs in a worker thread.
+    Raises DuplicatePage, before the slow rewrite, when link redirects to one of knownUrls
+    (urls without a trailing slash).
+    """
     pageStart = time.perf_counter()
     # posthog.com serves each page as Markdown at <url>.md; pages without one fall back to the HTML
     htmlData = clean_html_from_given_link(link, timeout=30, prefer_markdown=True)
+    # The HTML fallback returns the url after redirects (e.g. /docs/self-host/deploy/troubleshooting
+    # -> /docs/self-host), so a redirect shows up as a different url
+    url = (htmlData["url"] or link).rstrip("/")
+    if url != link.rstrip("/") and url in knownUrls:
+        raise DuplicatePage(link, url)
     # Rewrite the whole page before splitting so every chunk gets a descriptive heading and stands alone.
     # Before normalize_text, which would strip any inline Markdown the LLM adds
     if optimizeLlm is not None:
@@ -168,6 +185,7 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
     try:
         db = getDb(dbDirectory, embedding)
         links = collectLinks(sources)
+        allLinks = list(links)
         # reset_collection, not delete_collection: delete leaves db without a
         # collection and every add_texts after it fails
         # db.delete_collection()  # Clear the collection before inserting new data
@@ -176,26 +194,35 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
         return [(section, f"{type(e).__name__}: {e}")]
     print(f"Found {len(links)} {section} links, fetching with {maxWorkers} threads")
 
+    storedUrls = set()
     if skipExisting:
-        # A page's chunks are added in one add_texts call, so a stored source means the whole page is in
+        # A page's chunks are added in one add_texts call, so a stored source means the whole page is in.
+        # "link" is the url the page was listed under, which differs from "source" after a redirect;
+        # chunks stored before "link" was added only have "source"
         # Read in pages: one get over every chunk hits SQLite's "too many SQL variables"
-        storedSources = set()
         offset = 0
         while True:
             stored = db.get(where={"section": section}, include=["metadatas"], limit=5000, offset=offset)["metadatas"]
-            storedSources.update((metadata or {}).get("source", "").rstrip("/") for metadata in stored)
+            for metadata in stored:
+                for key in ("source", "link"):
+                    if (metadata or {}).get(key):
+                        storedUrls.add(str(metadata[key]).rstrip("/"))
             if len(stored) < 5000:
                 break
             offset += 5000
         linkCount = len(links)
-        links = [link for link in links if link.rstrip("/") not in storedSources]
+        links = [link for link in links if link.rstrip("/") not in storedUrls]
         print(f"Skipped {linkCount - len(links)} pages already in the db, {len(links)} left to fetch")
+
+    # A link that redirects to one of these is a copy of a page that is, or will be, stored on its own
+    knownUrls = frozenset(storedUrls | {link.rstrip("/") for link in allLinks})
 
     totalChunks = 0
     failures = []
+    duplicates = []
     runStart = time.perf_counter()
     with ThreadPoolExecutor(max_workers=maxWorkers) as executor:
-        futures = {executor.submit(fetchPage, link, chunkSize, chunkOverlap, optimizeLlm): link for link in links}
+        futures = {executor.submit(fetchPage, link, chunkSize, chunkOverlap, optimizeLlm, knownUrls): link for link in links}
 
         # Pages finish in any order, so index counts finished pages, not sitemap position
         for index, future in enumerate(as_completed(futures), start=1):
@@ -207,9 +234,14 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
                 if index == 1 and "original_content" in htmlData:
                     printOptimizedPage(htmlData)
                 insertStart = time.perf_counter()
-                # Every chunk of a page carries the page's url and title so answers can cite it
-                metadata = {"source": htmlData["url"] or link, "title": htmlData["title"], "section": section}
+                # Every chunk of a page carries the page's url and title so answers can cite it,
+                # and the url it was listed under so the next run's skipExisting finds it after a redirect
+                metadata = {"source": htmlData["url"] or link, "link": link, "title": htmlData["title"], "section": section}
                 insert_chunks_into_vector_db.insertChunksIntoVectorDB(chunks, db, metadata)
+            except DuplicatePage as e:
+                duplicates.append((link, e.url))
+                print(f"[{index}/{len(links)}] SKIPPED {link}\n    redirects to {e.url}, which is ingested on its own")
+                continue
             except Exception as e:
                 error = f"{type(e).__name__}: {e}"
                 failures.append((link, error))
@@ -225,7 +257,8 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
             )
 
     print(
-        f"Done: {len(links) - len(failures)}/{len(links)} pages, {totalChunks} chunks "
+        f"Done: {len(links) - len(failures) - len(duplicates)}/{len(links)} pages, "
+        f"{len(duplicates)} redirects skipped, {totalChunks} chunks "
         f"in {time.perf_counter() - runStart:.0f}s"
     )
 
