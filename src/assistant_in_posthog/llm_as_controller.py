@@ -1,6 +1,5 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Any, TypedDict
 
 from dotenv import load_dotenv
@@ -13,8 +12,8 @@ from sentence_transformers import CrossEncoder
 
 from tools.retrieve_from_rag import fetch_related_context
 from dtos.llm_dto import GradioChatHistory
-from constants.assistant_constant import EMBEDDING_MODEL_NAME, RERANK_MODEL_NAME, RELEVANT_CONTEXT_COUNT, TOOL_SYSTEM_PROMPT, VECTOR_DB_NAME, RELEVANT_DOCS_COUNT
-from utils.get_vector_db import getDb
+from constants.assistant_constant import EMBEDDING_MODEL_NAME, RERANK_MODEL_NAME, RELEVANT_CONTEXT_COUNT, TOOL_SYSTEM_PROMPT, RELEVANT_DOCS_COUNT
+from vector_store import create_vector_store
 from utils.llm_utils import rerank_context, improve_current_prompt
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, HumanMessage, convert_to_messages
@@ -50,10 +49,8 @@ embedding = HuggingFaceEmbeddings(
     query_encode_kwargs={"prompt_name": "query"},
 )
 
-# current directory and can open a different, empty db
-DB_NAME = str(Path(__file__).parent.parent / VECTOR_DB_NAME)
-db = getDb(DB_NAME, embedding)
-retriever = db.as_retriever()
+# Chroma or Postgres, from VECTOR_STORE in .env
+vectorStore = create_vector_store(embedding)
 
 
 MAX_QUERY_VARIANTS = 8
@@ -86,7 +83,7 @@ def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[s
     # The variants are searched at once; map keeps query order, so the dedup below gives the same results
     with ThreadPoolExecutor(max_workers=max(len(queries), 1)) as executor:
         # No section filter: picking docs or handbook up front sent handbook questions to the docs
-        perQuery = executor.map(lambda query: fetch_related_context(db, query, top_k=top_k), queries)
+        perQuery = executor.map(lambda query: fetch_related_context(vectorStore, query, top_k=top_k), queries)
         for docs in perQuery:
             for doc in docs:
                 key = (doc.metadata.get("source"), doc.page_content)

@@ -2,16 +2,16 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import lru_cache
-from pathlib import Path
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
-from constants.assistant_constant import EMBEDDING_MODEL_NAME, VECTOR_DB_NAME
-from utils import clean_html_from_given_link, get_links_from_llms_txt, get_links_from_sitemap, split_text, getDb, insert_chunks_into_vector_db
+from constants.assistant_constant import EMBEDDING_MODEL_NAME
+from utils import clean_html_from_given_link, get_links_from_llms_txt, get_links_from_sitemap, split_text
 from utils.llm_utils import optimize_document
 from utils.text_formatter import normalize_text
+from vector_store import VectorStore, create_vector_store
 
 
 load_dotenv(override=True)
@@ -67,7 +67,6 @@ SECTION_SOURCES = {
 EXCLUDED_PATHS = ("/open-api-spec/", "/destinations/coming-soon-")
 MAX_WORKERS = 8
 embedding = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME, model_kwargs={"token": HF_TOKEN})
-DB_NAME = str(Path(__file__).parent.parent / VECTOR_DB_NAME)
 # Rewrites each page before chunking (see optimize_document). temperature 0 and
 # reasoning off so the answer is the page only; num_ctx fits a 40k-char page and its rewrite
 optimizeLlm = ChatOllama(
@@ -160,16 +159,17 @@ def collectLinks(sources):
     return links
 
 
-def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000, chunkOverlap=200, skipExisting=True, optimizeLlm=None):
+def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chunkOverlap=200, skipExisting=True, optimizeLlm=None):
     """
-    Ingest every page of sources (see SECTION_SOURCES) into the vector db.
+    Ingest every page of sources (see SECTION_SOURCES) into store, Chroma or
+    Postgres (see create_vector_store).
     Every chunk is tagged with section ("docs" or "handbook") in its metadata.
 
     Pages are downloaded, cleaned and split in maxWorkers threads at once, since
     that part is mostly waiting on the network. Inserting (embedding + writing to
-    Chroma) happens on this thread, one page at a time, as each page finishes:
-    the embedding model gains nothing from parallel calls and the local Chroma
-    db is safest with a single writer.
+    the vector db) happens on this thread, one page at a time, as each page
+    finishes: the embedding model gains nothing from parallel calls, and the
+    local Chroma db is safest with a single writer.
 
     Every page is tried even if some fail; the failures are listed at the end
     and returned as [(link, error message)].
@@ -181,14 +181,13 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
     With optimizeLlm, each page is rewritten by that LLM before it is split
     (see optimize_document); pages it can't rewrite are stored as they are.
     """
-    # Without the db or the link list there is nothing to loop over, so these stop the run
+    # Without the link list there is nothing to loop over, so this stops the run
     try:
-        db = getDb(dbDirectory, embedding)
         links = collectLinks(sources)
         allLinks = list(links)
-        # reset_collection, not delete_collection: delete leaves db without a
+        # reset_collection, not delete_collection: delete leaves the db without a
         # collection and every add_texts after it fails
-        # db.delete_collection()  # Clear the collection before inserting new data
+        # store.db.delete_collection()  # Clear the collection before inserting new data
     except Exception as e:
         print(f"Error collecting {section} links: {type(e).__name__}: {e}")
         return [(section, f"{type(e).__name__}: {e}")]
@@ -199,17 +198,7 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
         # A page's chunks are added in one add_texts call, so a stored source means the whole page is in.
         # "link" is the url the page was listed under, which differs from "source" after a redirect;
         # chunks stored before "link" was added only have "source"
-        # Read in pages: one get over every chunk hits SQLite's "too many SQL variables"
-        offset = 0
-        while True:
-            stored = db.get(where={"section": section}, include=["metadatas"], limit=5000, offset=offset)["metadatas"]
-            for metadata in stored:
-                for key in ("source", "link"):
-                    if (metadata or {}).get(key):
-                        storedUrls.add(str(metadata[key]).rstrip("/"))
-            if len(stored) < 5000:
-                break
-            offset += 5000
+        storedUrls = store.stored_urls(section)
         linkCount = len(links)
         links = [link for link in links if link.rstrip("/") not in storedUrls]
         print(f"Skipped {linkCount - len(links)} pages already in the db, {len(links)} left to fetch")
@@ -237,7 +226,7 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
                 # Every chunk of a page carries the page's url and title so answers can cite it,
                 # and the url it was listed under so the next run's skipExisting finds it after a redirect
                 metadata = {"source": htmlData["url"] or link, "link": link, "title": htmlData["title"], "section": section}
-                insert_chunks_into_vector_db.insertChunksIntoVectorDB(chunks, db, metadata)
+                store.insert_chunks(chunks, metadata)
             except DuplicatePage as e:
                 duplicates.append((link, e.url))
                 print(f"[{index}/{len(links)}] SKIPPED {link}\n    redirects to {e.url}, which is ingested on its own")
@@ -271,7 +260,9 @@ def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000,
 
 
 if __name__ == "__main__":
+    # Chroma or Postgres, from VECTOR_STORE in .env
+    store = create_vector_store(embedding)
     for section, sources in SECTION_SOURCES.items():
-        main(sources, section, DB_NAME, embedding, maxWorkers=4, optimizeLlm=optimizeLlm)
+        main(sources, section, store, maxWorkers=4, optimizeLlm=optimizeLlm)
 
 # print(clean_html_from_given_link("https://posthog.com/handbook", timeout=30))
