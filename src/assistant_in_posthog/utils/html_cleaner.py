@@ -1,4 +1,5 @@
 import re
+from html import unescape
 from urllib.error import HTTPError
 
 import trafilatura
@@ -36,10 +37,13 @@ def clean_html(html, url=None):
     )
     metadata = trafilatura.extract_metadata(html, default_url=url)
 
+    # trafilatura leaves entities in the metadata, e.g. "alternatives &amp; competitors"
+    title = metadata.title if metadata else None
+    description = metadata.description if metadata else None
     return {
         "url": metadata.url if metadata else url,
-        "title": metadata.title if metadata else None,
-        "description": metadata.description if metadata else None,
+        "title": unescape(title) if title else None,
+        "description": unescape(description) if description else None,
         "content": content or "",
     }
 
@@ -73,7 +77,8 @@ def clean_markdown(markdown, url=None):
 
     return {
         "url": url,
-        "title": title.group(1).strip() if title else None,
+        # Some .md pages escape the title, e.g. "# The best Hotjar alternatives &amp; competitors"
+        "title": unescape(title.group(1).strip()) if title else None,
         "description": None,
         "content": _strip_links_and_images(markdown).strip(),
     }
