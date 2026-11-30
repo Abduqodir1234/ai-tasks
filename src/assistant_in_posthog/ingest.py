@@ -1,7 +1,9 @@
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -18,11 +20,51 @@ HF_TOKEN = os.environ.get("HF_TOKEN")
 SITEMAP_URL = "https://posthog.com/sitemap/sitemap-index.xml"
 # Index of every docs page's .md version. It has no handbook pages, so those still come from the sitemap
 LLMS_TXT_URL = "https://posthog.com/llms.txt"
-# Each section is ingested from its own index and path and tagged so searches can filter by it
-SECTION_SOURCES = {"handbook": (SITEMAP_URL, "/handbook/"), "docs": (LLMS_TXT_URL, "/docs/")}
+SITE_URL = "https://posthog.com"
+# Each section is ingested from its own sources and tagged so searches can filter by it.
+# A source is either (index url, path prefix), for every page in the index whose path
+# starts with the prefix, or a list of page urls
+SECTION_SOURCES = {
+    "handbook": [
+        (SITEMAP_URL, "/handbook/"),
+        # What each team owns and who is on it
+        (SITEMAP_URL, "/teams/"),
+        # Index pages the prefixes above miss, since they have no trailing slash
+        [f"{SITE_URL}/handbook", f"{SITE_URL}/teams"],
+    ],
+    "docs": [
+        (LLMS_TXT_URL, "/docs/"),
+        # llms.txt lists only some destinations; the sitemap has all of them
+        (SITEMAP_URL, "/docs/data-pipelines/destinations/"),
+        # Docs pages that are in the sitemap but not in llms.txt: product overviews and SDK references
+        [
+            f"{SITE_URL}/docs",
+            f"{SITE_URL}/docs/about",
+            f"{SITE_URL}/docs/revenue-analytics",
+            f"{SITE_URL}/docs/customer-analytics",
+            f"{SITE_URL}/docs/distributed-tracing",
+            f"{SITE_URL}/docs/frameworks",
+            f"{SITE_URL}/docs/references/posthog-js",
+            f"{SITE_URL}/docs/references/posthog-react-native",
+        ],
+        # Pricing and plans live outside /docs/, but answer billing questions
+        [
+            f"{SITE_URL}/pricing",
+            f"{SITE_URL}/platform-packages",
+            f"{SITE_URL}/enterprise",
+            f"{SITE_URL}/startups",
+            f"{SITE_URL}/discounts",
+            f"{SITE_URL}/feature-matrix",
+        ],
+        # "PostHog vs <tool>" pages
+        (SITEMAP_URL, "/compare/"),
+        [f"{SITE_URL}/compare"],
+    ],
+}
 # Pages whose url contains one of these are not ingested. The OpenAPI spec pages are
-# schema JSON that made up 76% of all chunks and crowded prose pages out of search results
-EXCLUDED_PATHS = ("/open-api-spec/",)
+# schema JSON that made up 76% of all chunks and crowded prose pages out of search results.
+# "Coming soon" destinations are placeholder pages with no setup steps
+EXCLUDED_PATHS = ("/open-api-spec/", "/destinations/coming-soon-")
 MAX_WORKERS = 8
 embedding = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME, model_kwargs={"token": HF_TOKEN})
 DB_NAME = str(Path(__file__).parent.parent / VECTOR_DB_NAME)
@@ -54,7 +96,8 @@ def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None):
     # Strip inline Markdown (`code`, **bold**, \[ escapes, curly quotes) so stored text matches plain-text searches
     htmlData["content"] = normalize_text(htmlData["content"])
     chunks = split_text.split_text_into_chunks(htmlData["content"], chunk_size=chunkSize, chunk_overlap=chunkOverlap)
-    chunks = split_text.add_title_to_chunks(chunks, htmlData["title"])
+    # Each chunk starts with "title > section > subsection" so it carries the context of the headings above it
+    chunks = split_text.add_heading_path_to_chunks(htmlData["content"], chunks, htmlData["title"])
     return htmlData, chunks, time.perf_counter() - pageStart
 
 
@@ -69,10 +112,40 @@ def printOptimizedPage(htmlData):
     print(f"{line}\nAFTER ({len(optimized)} chars, after normalize_text)\n{line}\n{optimized}\n{line}")
 
 
-def main(indexUrl, pathPrefix, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000, chunkOverlap=200, skipExisting=True, optimizeLlm=None):
+@lru_cache(maxsize=None)
+def indexLinks(indexUrl):
     """
-    Ingest every page listed under pathPrefix in indexUrl (a sitemap, or an
-    llms.txt when it ends in .txt) into the vector db.
+    Every page url in indexUrl (a sitemap, or an llms.txt when it ends in .txt).
+    Cached, since several sources read the same sitemap and it has thousands of urls.
+    """
+    getLinks = get_links_from_llms_txt if indexUrl.endswith(".txt") else get_links_from_sitemap
+    return tuple(getLinks(indexUrl, timeout=30))
+
+
+def collectLinks(sources):
+    """
+    The page urls of every source (see SECTION_SOURCES), in order, without
+    duplicates (a trailing slash doesn't count) or EXCLUDED_PATHS pages.
+    """
+    links = []
+    seen = set()
+    for source in sources:
+        if isinstance(source, tuple):
+            indexUrl, pathPrefix = source
+            sourceLinks = [link for link in indexLinks(indexUrl) if urlparse(link).path.startswith(pathPrefix)]
+        else:
+            sourceLinks = source
+        for link in sourceLinks:
+            key = link.rstrip("/")
+            if key not in seen and not any(path in link for path in EXCLUDED_PATHS):
+                seen.add(key)
+                links.append(link)
+    return links
+
+
+def main(sources, section, dbDirectory, embedding, maxWorkers=8, chunkSize=1000, chunkOverlap=200, skipExisting=True, optimizeLlm=None):
+    """
+    Ingest every page of sources (see SECTION_SOURCES) into the vector db.
     Every chunk is tagged with section ("docs" or "handbook") in its metadata.
 
     Pages are downloaded, cleaned and split in maxWorkers threads at once, since
@@ -94,16 +167,14 @@ def main(indexUrl, pathPrefix, section, dbDirectory, embedding, maxWorkers=8, ch
     # Without the db or the link list there is nothing to loop over, so these stop the run
     try:
         db = getDb(dbDirectory, embedding)
-        getLinks = get_links_from_llms_txt if indexUrl.endswith(".txt") else get_links_from_sitemap
-        links = getLinks(indexUrl, path_prefix=pathPrefix, timeout=30)
-        links = [link for link in links if not any(path in link for path in EXCLUDED_PATHS)]
+        links = collectLinks(sources)
         # reset_collection, not delete_collection: delete leaves db without a
         # collection and every add_texts after it fails
         # db.delete_collection()  # Clear the collection before inserting new data
     except Exception as e:
-        print(f"Error generating data from {indexUrl}: {type(e).__name__}: {e}")
-        return [(indexUrl, f"{type(e).__name__}: {e}")]
-    print(f"Found {len(links)} links on {indexUrl}, fetching with {maxWorkers} threads")
+        print(f"Error collecting {section} links: {type(e).__name__}: {e}")
+        return [(section, f"{type(e).__name__}: {e}")]
+    print(f"Found {len(links)} {section} links, fetching with {maxWorkers} threads")
 
     if skipExisting:
         # A page's chunks are added in one add_texts call, so a stored source means the whole page is in
@@ -167,7 +238,7 @@ def main(indexUrl, pathPrefix, section, dbDirectory, embedding, maxWorkers=8, ch
 
 
 if __name__ == "__main__":
-    for section, (indexUrl, pathPrefix) in SECTION_SOURCES.items():
-        main(indexUrl, pathPrefix, section, DB_NAME, embedding, maxWorkers=1, optimizeLlm=optimizeLlm)
+    for section, sources in SECTION_SOURCES.items():
+        main(sources, section, DB_NAME, embedding, maxWorkers=2, optimizeLlm=optimizeLlm)
 
 # print(clean_html_from_given_link("https://posthog.com/handbook", timeout=30))

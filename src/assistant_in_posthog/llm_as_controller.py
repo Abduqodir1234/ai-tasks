@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -7,6 +8,7 @@ from dotenv.main import rewrite
 from langchain_community.tools import tool
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
+import torch
 from sentence_transformers import CrossEncoder
 
 from tools.retrieve_from_rag import fetch_related_context
@@ -38,7 +40,8 @@ llm = ChatOllama(
 HF_TOKEN = os.environ.get("HF_TOKEN")
 # Cross-encoder scores each chunk against the question on its own, so the order
 # is deterministic and the chunk count isn't limited by an LLM's context
-reranker = CrossEncoder(RERANK_MODEL_NAME, token=HF_TOKEN, max_length=1024)
+# fp16 halves the reranker's memory; bge-reranker-v2-m3 is meant to run in fp16
+reranker = CrossEncoder(RERANK_MODEL_NAME, token=HF_TOKEN, max_length=1024, model_kwargs={"dtype": torch.float16})
 # Qwen3-Embedding expects searches to carry its "query" instruction prefix and stored
 # chunks none, so only searches use it and the ingested vectors stay valid
 embedding = HuggingFaceEmbeddings(
@@ -61,14 +64,14 @@ FORCE_ANSWER_MESSAGE = "Stop searching. Answer now using only the search results
 # gpt-oss sometimes replies without searching, or with neither text nor a tool call,
 # so it is nudged this many times; if it still hasn't searched, the search is run for it
 MAX_NUDGES = 2
-SEARCH_FIRST_MESSAGE = "You must search with `search_posthog` before replying, even if the question looks out of scope or unclear."
+SEARCH_FIRST_MESSAGE = "You must search with `search_posthog` before replying, even if the question looks out of scope or unclear. Only if the message is small talk (a greeting, thanks, \"how are you\", or \"what can you do\") reply again without searching."
 EMPTY_AFTER_SEARCH_MESSAGE = "Your reply was empty. Answer now using the search results above; if they don't answer the question, say so."
 EMPTY_ANSWER_FALLBACK = "Sorry, I couldn't come up with an answer. Please try rephrasing your question, or check https://posthog.com/docs."
 # Ollama returns a 500 when gpt-oss writes tool-call JSON it can't parse
 MAX_INVOKE_ATTEMPTS = 3
 
 
-@tool("search_posthog", response_format="content_and_artifact", description="Search the PostHog docs (posthog.com/docs) and company handbook (posthog.com/handbook) together: using the product (setup, features, SDKs, API, integrations, troubleshooting, billing) and how PostHog the company works (values, strategy, people, internal engineering, sales, support, marketing, incident post-mortems). Pass 3 differently worded search queries for the same need, worded like documentation text, not questions (keyword-style, a page or section title, a short passage as the page would state it), and the user's question rewritten to stand on its own.")
+@tool("search_posthog", response_format="content_and_artifact", description="Search the PostHog docs (posthog.com/docs), pricing and plan pages, \"PostHog vs <tool>\" comparison pages, and the company handbook and team pages (posthog.com/handbook, posthog.com/teams) together: using the product (setup, features, SDKs, API, integrations, troubleshooting, pricing, billing) and how PostHog the company works (values, strategy, teams, people, internal engineering, sales, support, marketing, incident post-mortems). Pass search queries for the same need: on the first search, the user's question as written followed by queries worded like documentation text, not questions (keyword-style, a page or section title, a short passage as the page would state it); on later searches, only documentation-style queries for what is still missing. Also pass the user's question rewritten to stand on its own.")
 def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[str, list[Document]]:
     """
     Search docs and handbook with every query variant, drop chunks found by more than one
@@ -79,13 +82,17 @@ def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[s
     print(f"Searching for queries: {queries} with top_k={top_k}")
     results = []
     seen = set()
-    for query in queries[:MAX_QUERY_VARIANTS]:
+    queries = queries[:MAX_QUERY_VARIANTS]
+    # The variants are searched at once; map keeps query order, so the dedup below gives the same results
+    with ThreadPoolExecutor(max_workers=max(len(queries), 1)) as executor:
         # No section filter: picking docs or handbook up front sent handbook questions to the docs
-        for doc in fetch_related_context(db, query, top_k=top_k):
-            key = (doc.metadata.get("source"), doc.page_content)
-            if key not in seen:
-                seen.add(key)
-                results.append(doc)
+        perQuery = executor.map(lambda query: fetch_related_context(db, query, top_k=top_k), queries)
+        for docs in perQuery:
+            for doc in docs:
+                key = (doc.metadata.get("source"), doc.page_content)
+                if key not in seen:
+                    seen.add(key)
+                    results.append(doc)
 
     ranked_results = rerank_context(question, results, reranker)[:top_k]
     text = "\n\n".join(
@@ -138,17 +145,22 @@ def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple
                 tool_msg = tools_by_name[call["name"]].invoke(call)  # returns a ToolMessage
                 messages.append(tool_msg)
                 retrievedDocs.extend(tool_msg.artifact or [])
-        elif not llmRes.tool_calls and (toolRounds == 0 or is_empty(llmRes.content)) and nudges < MAX_NUDGES:
+        # A text reply without a search is kept: TOOL_SYSTEM_PROMPT lets the model skip the
+        # search only for small talk. A nudge here made gpt-oss search greetings, so only
+        # empty replies are nudged
+        elif not llmRes.tool_calls and is_empty(llmRes.content) and nudges < MAX_NUDGES:
             nudges += 1
-            print(f"Reply without a search or text after {toolRounds} tool rounds, nudging ({nudges}/{MAX_NUDGES})")
+            print(f"Empty reply after {toolRounds} tool rounds, nudging ({nudges}/{MAX_NUDGES})")
             # The reply itself is left out so the model doesn't copy it
             messages.append(HumanMessage(content=SEARCH_FIRST_MESSAGE if toolRounds == 0 else EMPTY_AFTER_SEARCH_MESSAGE))
         else:
             break
         llmRes = invoke_with_retry(llm, messages)
 
-    if toolRounds == 0:
-        print(f"Still no search after {MAX_NUDGES} nudges, searching with the rewritten prompt")
+    if toolRounds == 0 and not is_empty(llmRes.content):
+        print("Replied without a search, keeping it as small talk")
+    elif toolRounds == 0:
+        print(f"Still no search or text after {MAX_NUDGES} nudges, searching with the rewritten prompt")
         args = {"queries": [rewrittenPrompt], "question": rewrittenPrompt, "top_k": 8}
         # Invoked as a tool call so it returns a ToolMessage carrying the chunks as its artifact
         tool_msg = search_posthog.invoke({"name": search_posthog.name, "args": args, "id": "forced-search", "type": "tool_call"})

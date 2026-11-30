@@ -5,6 +5,7 @@ from typing import Any, Literal, TypedDict
 from dotenv import load_dotenv
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
+import torch
 from sentence_transformers import CrossEncoder
 
 from dtos.llm_dto import GradioChatHistory
@@ -30,7 +31,8 @@ rewritePromptLlm = ChatOllama(
     reasoning=False,
 )
 HF_TOKEN = os.environ.get("HF_TOKEN")
-reranker = CrossEncoder(RERANK_MODEL_NAME, token=HF_TOKEN, max_length=1024)
+# fp16 halves the reranker's memory; bge-reranker-v2-m3 is meant to run in fp16
+reranker = CrossEncoder(RERANK_MODEL_NAME, token=HF_TOKEN, max_length=1024, model_kwargs={"dtype": torch.float16})
 embedding = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME, model_kwargs={"token": HF_TOKEN})
 
 # Same absolute path as ingest.py; a bare "vector_db" resolves against the

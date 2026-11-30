@@ -77,14 +77,19 @@ Run every command below from `src/assistant_in_posthog`.
 uv run python ingest.py
 ```
 
-This reads the handbook pages from the posthog.com sitemap and the docs pages from `llms.txt`. For each page it:
+This reads the pages listed in `SECTION_SOURCES`:
+
+- `handbook`: the `/handbook/` and `/teams/` pages from the posthog.com sitemap.
+- `docs`: the docs pages from `llms.txt`, plus pages that `llms.txt` leaves out: every data pipeline destination, the product overview and SDK reference pages, the pricing and plan pages (`/pricing`, `/platform-packages`, `/enterprise`, `/startups`, `/discounts`, `/feature-matrix`), and the `/compare/` pages.
+
+For each page it:
 
 1. Fetches it as Markdown (`<url>.md`), falling back to cleaned HTML.
 2. Rewrites it with `qwen3:8b` so every section has a descriptive heading and makes sense alone. A page over 40,000 chars is rewritten in parts split at headings, each sent with the page outline. A rewrite that fails or comes back too short is dropped, and the original page is kept.
 3. Splits it into 1000-char chunks with 200 chars of overlap and starts each chunk with the page title.
 4. Stores the chunks with `source`, `title` and `section` (`docs` or `handbook`) metadata.
 
-OpenAPI spec pages are skipped (`EXCLUDED_PATHS`). Pages already in the db are skipped too, so to rebuild the db after changing chunking or the rewrite, move `src/vector_db` aside and run the ingest again.
+OpenAPI spec pages and "coming soon" destination pages are skipped (`EXCLUDED_PATHS`). Pages already in the db are skipped too, so to rebuild the db after changing chunking or the rewrite, move `src/vector_db` aside and run the ingest again.
 
 If fetching fails with `URLError: [Errno 8] nodename nor servname provided`, your DNS can't resolve posthog.com. Check for a DNS blocker, or switch to a public resolver such as 1.1.1.1.
 
