@@ -1,7 +1,12 @@
+import os
+
 import gradio as gr
+from dotenv import load_dotenv
 
 from dtos.llm_dto import GradioChatHistory
 from llm_as_controller import main
+
+load_dotenv(override=True)
 
 
 def gradioToChatHistory(gradioHistory: list[dict]) -> list[GradioChatHistory]:
@@ -33,6 +38,22 @@ def chat(prompt: str, gradioHistory: list[dict]) -> str:
     return reply if isinstance(reply, str) else str(reply)
 
 
+def authFromEnv() -> list[tuple[str, str]] | None:
+    """
+    Logins from GRADIO_AUTH in .env, written as "user1:password1,user2:password2".
+    None when it isn't set.
+    """
+    logins = []
+    for entry in os.environ.get("GRADIO_AUTH", "").split(","):
+        username, separator, password = entry.strip().partition(":")
+        if separator and username and password:
+            logins.append((username, password))
+    return logins or None
+
+
+auth = authFromEnv()
+
+
 gr.ChatInterface(
     fn=chat,
     title="PostHog Assistant",
@@ -42,4 +63,5 @@ gr.ChatInterface(
         "What is the difference between product analytics and web analytics?",
         "Why does PostHog exist? What is its mission?",
     ],
-).launch(inbrowser=True)
+    # A public share link is only made when logins are set, so the chat is never open to anyone
+).launch(inbrowser=True, share=auth is not None, auth=auth)
