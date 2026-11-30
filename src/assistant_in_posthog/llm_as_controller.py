@@ -69,7 +69,7 @@ EMPTY_ANSWER_FALLBACK = "Sorry, I couldn't come up with an answer. Please try re
 MAX_INVOKE_ATTEMPTS = 3
 
 
-@tool("search_posthog", response_format="content_and_artifact", description="Search the PostHog docs (posthog.com/docs) and company handbook (posthog.com/handbook) together: using the product (setup, features, SDKs, API, integrations, troubleshooting, billing) and how PostHog the company works (values, strategy, people, internal engineering, sales, support, marketing, incident post-mortems). Pass 3 differently worded search queries for the same need, worded like documentation text, not questions (keyword-style, a page or section title, a short passage as the page would state it), and the user's question rewritten to stand on its own.")
+@tool("search_posthog", response_format="content_and_artifact", description="Search the PostHog docs (posthog.com/docs) and company handbook (posthog.com/handbook) together: using the product (setup, features, SDKs, API, integrations, troubleshooting, billing) and how PostHog the company works (values, strategy, people, internal engineering, sales, support, marketing, incident post-mortems). Pass search queries for the same need: on the first search, the user's question as written followed by queries worded like documentation text, not questions (keyword-style, a page or section title, a short passage as the page would state it); on later searches, only documentation-style queries for what is still missing. Also pass the user's question rewritten to stand on its own.")
 def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[str, list[Document]]:
     """
     Search docs and handbook with every query variant, drop chunks found by more than one
