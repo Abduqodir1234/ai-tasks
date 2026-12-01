@@ -30,7 +30,7 @@ llm = ChatOllama(
     verbose=True, 
     temperature=0.3, 
     num_ctx=32768,
-    reasoning="low",
+    reasoning="medium",
     top_p=0.9,
     top_k=40,
 )
