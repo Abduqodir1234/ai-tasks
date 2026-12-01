@@ -36,10 +36,15 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 ```
 assistant_in_posthog/
 ├── app.py                    # Gradio chat UI
+├── assistant_runtime.py      # Runs llm_as_controller locally or on Modal (LLM_RUNTIME)
 ├── llm_as_controller.py      # Tool-calling agent (used by app.py and the evaluator)
 ├── llm.py                    # Older fixed pipeline: retrieve → rerank → answer
 ├── ingest.py                 # Scrape docs + handbook into the vector db
 ├── vector_db_ui.py           # Gradio UI to inspect the db: stats and a t-SNE plot of the vectors
+├── modal_deploy/
+│   └── app.py                # llm_as_controller as a Modal class, with Ollama on a T4
+├── vector_store/             # Chroma or Postgres behind one interface (VECTOR_STORE)
+├── postgres_migration/       # Alembic schema and the Chroma → Postgres copy
 ├── constants/
 │   └── assistant_constant.py # Model names and all prompts
 ├── tools/
@@ -52,7 +57,7 @@ assistant_in_posthog/
 │   └── ...
 └── evaluation/
     ├── evaluator.py          # Retrieval + answer quality eval with an HTML report
-    ├── tests.json            # Tests the evaluator runs by default
+    ├── tests.json            # Tests the evaluator runs by default (now the 5 that failed on Modal)
     ├── tests.full.json       # Full test set
     └── results/              # One folder per run (not committed)
 ```
@@ -101,6 +106,13 @@ uv run python app.py
 
 Opens the Gradio chat in your browser.
 
+`LLM_RUNTIME` in `.env` picks where the assistant runs, for the chat and the evaluator:
+
+```
+LLM_RUNTIME=local   # llm_as_controller in this process, with local Ollama (the default)
+LLM_RUNTIME=modal   # the PostHogAssistant class deployed to Modal
+```
+
 To look inside the db:
 
 ```bash
@@ -114,7 +126,10 @@ uv run python -m evaluation.evaluator                                  # tests.j
 uv run python -m evaluation.evaluator --tests evaluation/tests.full.json
 uv run python -m evaluation.evaluator --limit 5                        # first 5 tests
 uv run python -m evaluation.evaluator --index 3                        # one test, with full answer and judge feedback
+uv run python -m evaluation.evaluator --runtime modal                  # against the Modal deployment
 ```
+
+`--runtime` overrides `LLM_RUNTIME` for that run, and `results.json` records which one answered. The judge always runs on local Ollama.
 
 Each test is a JSON object; only `question` and `reference_answer` are required:
 
@@ -130,3 +145,19 @@ Each test is scored on:
 Results go to `evaluation/results/<timestamp>/` as `results.json` and `report.html`.
 
 The evaluator imports `llm_as_controller` once per run, so code and prompt changes take effect on the next run.
+
+## 4. Deploy to Modal
+
+`modal_deploy/app.py` runs `llm_as_controller` unchanged inside a Modal class (`PostHogAssistant`), with methods `main` and `answer_question`. Only `llm_as_controller.py` and the packages it imports are shipped; `.env` files never are.
+
+- Ollama runs in the container, since `llm_as_controller` calls it at `localhost:11434`. `gpt-oss` and the Hugging Face models are cached in Modal volumes, so only the first start downloads them.
+- GPU: `T4` (16 GB). `gpt-oss` 20b with a 32k context, the embedding model and the reranker don't all fit, so Ollama runs some layers on the CPU: answers take ~40-50 s.
+- The vector store is Postgres (`VECTOR_STORE=postgres` is set in the image): the local Chroma db isn't shipped. The Postgres server must be reachable from Modal, so not `localhost`.
+
+```bash
+uv run modal secret create posthog-assistant POSTGRES_URL=... HF_TOKEN=...
+uv run modal run modal_deploy/app.py --prompt "How do I set up feature flags?"   # one question
+uv run modal deploy modal_deploy/app.py
+```
+
+Then set `LLM_RUNTIME=modal` to send the chat and the evaluator to it.

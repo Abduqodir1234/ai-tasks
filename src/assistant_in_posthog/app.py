@@ -4,7 +4,7 @@ import gradio as gr
 from dotenv import load_dotenv
 
 from dtos.llm_dto import GradioChatHistory
-from llm_as_controller import main
+from assistant_runtime import main
 
 load_dotenv(override=True)
 
