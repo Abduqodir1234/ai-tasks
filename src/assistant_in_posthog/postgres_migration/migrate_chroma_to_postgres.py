@@ -28,6 +28,7 @@ from postgres_migration.settings import (
     PG_COLLECTION_NAME,
     postgres_url,
 )
+from vector_store.base import strip_nul
 from vector_store.postgres import MigratedPGVector
 
 
@@ -85,17 +86,21 @@ def insertNewChunks(store: MigratedPGVector, ids, texts, embeddings, metadatas) 
     Insert the chunks whose id isn't in Postgres yet and skip the rest.
     PGVector's add_embeddings would update existing rows instead (ON CONFLICT DO UPDATE).
     Returns how many rows were inserted.
+    NUL bytes are removed from texts and metadata first: Postgres text and jsonb can't hold them.
     """
     with store._make_sync_session() as session:
         collection = store.get_collection(session)
         if collection is None:
             raise SystemExit(f"PGVector collection {PG_COLLECTION_NAME!r} not found")
         rows = [
-            {"id": id, "collection_id": collection.uuid, "embedding": embedding, "document": text, "cmetadata": metadata}
+            {"id": id, "collection_id": collection.uuid, "embedding": embedding, "document": strip_nul(text), "cmetadata": strip_nul(metadata)}
             for id, text, embedding, metadata in zip(ids, texts, embeddings, metadatas)
         ]
-        stmt = insert(store.EmbeddingStore).values(rows).on_conflict_do_nothing(index_elements=["id"])
-        inserted = session.execute(stmt).rowcount
+        table = store.EmbeddingStore.__table__
+        # Counted from RETURNING: rowcount is -1 for this multi-row insert, and
+        # ON CONFLICT DO NOTHING returns only the rows it inserted
+        stmt = insert(table).values(rows).on_conflict_do_nothing(index_elements=["id"]).returning(table.c.id)
+        inserted = len(session.execute(stmt).all())
         session.commit()
         return inserted
 
