@@ -1,52 +1,11 @@
 [
   {
-    "question": "How do I enable privacy mode for LLM analytics in the PostHog TypeScript SDK?",
-    "reference_answer": "Set privacyMode: true on the client: new PostHog(..., { privacyMode: true }). It applies to every AI integration using that client. For OpenAI calls you can also set posthogPrivacyMode: true per request.",
-    "keywords": ["privacyMode"],
-    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
-    "category": "procedural",
-    "id": "qa-101",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "I enabled privacy_mode on my Python PostHog client. Can I turn it off for one specific OpenAI request with posthog_privacy_mode=False?",
-    "reference_answer": "No. A per-request setting can turn privacy mode on, but it can't turn it off if the client already has privacy mode enabled.",
-    "keywords": ["client"],
-    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
-    "category": "adversarial",
-    "id": "qa-102",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "With privacy mode on, what LLM data does PostHog still collect?",
-    "reference_answer": "Model, provider, token counts, costs, latency and HTTP status; model parameters like temperature and max_tokens; tool definitions ($ai_tools) but not the tool calls; span names, trace names and custom properties. Prompts, outputs, embedding inputs and error messages/stack traces are removed.",
-    "keywords": ["token", "cost", "latency"],
-    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
-    "category": "factual",
-    "id": "qa-103",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How do I enable privacy mode when using LangChain with PostHog?",
-    "reference_answer": "Pass privacy_mode=True to PosthogCallbackHandler.",
-    "keywords": ["PosthogCallbackHandler", "privacy_mode"],
-    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
-    "category": "procedural",
-    "id": "qa-104",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
     "question": "With privacy mode enabled, does PostHog still store the error message when an LLM call fails?",
     "reference_answer": "No. Error messages and stack traces are removed; $ai_error keeps only metadata such as error class, HTTP status and request ID. Exceptions are not sent to Error Tracking, but the SDK still raises them to your code.",
-    "keywords": ["$ai_error", "metadata"],
+    "keywords": [
+      "$ai_error",
+      "metadata"
+    ],
     "source": "https://posthog.com/docs/ai-observability/privacy-mode",
     "category": "factual",
     "id": "qa-105",
@@ -55,20 +14,11 @@
     "difficulty": "hard"
   },
   {
-    "question": "How long does PostHog keep large $ai_ properties like prompts and outputs?",
-    "reference_answer": "PostHog removes large $ai_ properties after 30 days.",
-    "keywords": ["30 days"],
-    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
-    "category": "factual",
-    "id": "qa-106",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
     "question": "Are MCP authorization headers stored in PostHog LLM traces if I don't enable privacy mode?",
     "reference_answer": "No. Remote MCP headers and authorization values are always replaced with [REDACTED], with or without privacy mode. You should still keep custom properties, span names and tool descriptions free of sensitive data.",
-    "keywords": ["REDACTED"],
+    "keywords": [
+      "REDACTED"
+    ],
     "source": "https://posthog.com/docs/ai-observability/privacy-mode",
     "category": "factual",
     "id": "qa-107",
@@ -77,130 +27,11 @@
     "difficulty": "hard"
   },
   {
-    "question": "What event does PostHog use by default to record experiment exposures?",
-    "reference_answer": "$feature_flag_called, which must include $feature_flag (the flag key) and $feature_flag_response (the variant). PostHog SDKs send it automatically when you read a flag.",
-    "keywords": ["$feature_flag_called"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "factual",
-    "id": "qa-108",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "I want to use $pageview as a custom exposure event for my experiment. What do I need to add?",
-    "reference_answer": "For custom exposure events like $pageview you must set the $feature/<flag-key> property yourself.",
-    "keywords": ["$feature/"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "procedural",
-    "id": "qa-109",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "How should I handle users who saw more than one variant in a PostHog experiment, and why does it happen?",
-    "reference_answer": "They can be excluded from analysis (recommended) or attributed to the first variant seen. Causes include multiple devices, cleared storage, gradual rollouts, or evaluating the flag before and after identify without flag persistence.",
-    "keywords": ["exclude"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "conceptual",
-    "id": "qa-110",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Returning users who checked the flag before my experiment launched aren't being counted as exposed on web. How do I fix it?",
-    "reference_answer": "In the web SDK $feature_flag_called is deduplicated per identity. Set advanced_feature_flags_dedup_per_session: true to re-emit the event each session. Mobile SDKs already deduplicate per session.",
-    "keywords": ["advanced_feature_flags_dedup_per_session"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "troubleshooting",
-    "id": "qa-111",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "I only want to count experiment exposure on my /pricing page. Should I add a URL filter to $feature_flag_called?",
-    "reference_answer": "No. Users who first read the flag elsewhere would never trigger it on the target page. Use a $pageview exposure filtered on $pathname or $current_url instead.",
-    "keywords": ["$pageview"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "adversarial",
-    "id": "qa-112",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "PostHog warns about a sample ratio mismatch in my experiment. What does that mean and what can cause it?",
-    "reference_answer": "Variant group sizes differ from what's expected; PostHog flags it at p < 0.001 once there are at least 100 exposures. Causes include ad blockers, uneven property-based targeting, slow variants, bots and race conditions. A reverse proxy can help with blocked requests.",
-    "keywords": ["100", "ad block"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "troubleshooting",
-    "id": "qa-113",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "Do events that happened before a user was exposed count toward experiment metrics?",
-    "reference_answer": "No. Metric events only count after the user's first exposure and within the conversion window. Metric events don't need a variant property.",
-    "keywords": ["after", "exposure"],
-    "source": "https://posthog.com/docs/experiments/exposures",
-    "category": "conceptual",
-    "id": "qa-114",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What statistical methods and metric types do PostHog experiments support?",
-    "reference_answer": "Bayesian or frequentist statistics. Metric types: funnel, mean and ratio, built from events, funnels or data warehouse tables. Each experiment is backed by a feature flag that randomizes users and records exposure.",
-    "keywords": ["Bayesian", "frequentist", "funnel"],
-    "source": "https://posthog.com/docs/experiments",
-    "category": "factual",
-    "id": "qa-115",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Why should I set up a reverse proxy for PostHog?",
-    "reference_answer": "Ad blockers block known analytics domains. Routing events through your own subdomain avoids that and typically increases captured events by 10-30%. It's optional but recommended before production.",
-    "keywords": ["ad block"],
-    "source": "https://posthog.com/docs/advanced/proxy",
-    "category": "conceptual",
-    "id": "qa-116",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "How do I set up PostHog's managed reverse proxy?",
-    "reference_answer": "It's free for all Cloud users. Create a proxy in organization settings, add a CNAME record at your DNS provider pointing to the generated target, and turn off DNS proxy features (e.g. Cloudflare's orange cloud). Status moves from waiting to issuing to live as SSL is provisioned.",
-    "keywords": ["CNAME"],
-    "source": "https://posthog.com/docs/advanced/proxy",
-    "category": "procedural",
-    "id": "qa-117",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "After setting up a reverse proxy, the PostHog toolbar stopped working. What config am I missing?",
-    "reference_answer": "Set api_host to your proxy domain, and set ui_host to PostHog's real domain (e.g. https://us.posthog.com or https://eu.posthog.com) so the toolbar and similar features work.",
-    "keywords": ["ui_host"],
-    "source": "https://posthog.com/docs/advanced/proxy",
-    "category": "troubleshooting",
-    "id": "qa-118",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
     "question": "Is analytics.mydomain.com a good subdomain for my PostHog reverse proxy?",
     "reference_answer": "No. Use a neutral subdomain; avoid terms like analytics, tracking, telemetry, posthog or ph because ad blockers target them.",
-    "keywords": ["neutral"],
+    "keywords": [
+      "neutral"
+    ],
     "source": "https://posthog.com/docs/advanced/proxy",
     "category": "adversarial",
     "id": "qa-119",
@@ -209,197 +40,11 @@
     "difficulty": "medium"
   },
   {
-    "question": "Is PostHog's managed reverse proxy HIPAA-compliant?",
-    "reference_answer": "No. It routes traffic through Cloudflare (a PostHog subprocessor) and is not HIPAA-compliant.",
-    "keywords": ["Cloudflare"],
-    "source": "https://posthog.com/docs/advanced/proxy",
-    "category": "factual",
-    "id": "qa-120",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "hard"
-  },
-  {
-    "question": "I'm on PostHog EU Cloud. Which hosts should my reverse proxy forward to?",
-    "reference_answer": "eu.i.posthog.com for ingestion and eu-assets.i.posthog.com for assets; ui_host should be https://eu.posthog.com.",
-    "keywords": ["eu.i.posthog.com"],
-    "source": "https://posthog.com/docs/advanced/proxy",
-    "category": "procedural",
-    "id": "qa-121",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Will PostHog support help me debug my self-hosted nginx reverse proxy?",
-    "reference_answer": "No. PostHog can't help troubleshoot self-hosted proxy setups. Also note proxied traffic counts against your provider's bandwidth and request quotas. The managed proxy is an alternative.",
-    "keywords": ["managed"],
-    "source": "https://posthog.com/docs/advanced/proxy",
-    "category": "adversarial",
-    "id": "qa-122",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What data sources can I connect to the PostHog data warehouse?",
-    "reference_answer": "Managed sources like Stripe, Postgres, Salesforce and HubSpot plus dozens more; CSV, JSON or Parquet uploads; or files from S3, GCS, R2 or Azure Blob.",
-    "keywords": ["Stripe", "Postgres"],
-    "source": "https://posthog.com/docs/data-warehouse",
-    "category": "factual",
-    "id": "qa-123",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "Can I join my synced Stripe data with PostHog events in one query?",
-    "reference_answer": "Yes. Events, persons, sessions and groups are queryable by default with SQL (HogQL), so you can join them with synced data in one query. Views and materialized views can model this and refresh on a schedule.",
-    "keywords": ["SQL"],
-    "source": "https://posthog.com/docs/data-warehouse",
-    "category": "conceptual",
-    "id": "qa-124",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How do I target a PostHog survey to specific users?",
-    "reference_answer": "Use the same events, person properties, cohorts and feature flags used elsewhere in PostHog, as well as URLs. Questions can branch conditionally based on earlier answers.",
-    "keywords": ["cohort"],
-    "source": "https://posthog.com/docs/surveys",
-    "category": "procedural",
-    "id": "qa-125",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-  {
-    "question": "How are survey responses stored in PostHog, and can I send them to Slack?",
-    "reference_answer": "Each answer is captured as an event, so you can chart it, query it with SQL, or send it to Slack and webhooks. Responses link to the respondent's session replay, events and person properties.",
-    "keywords": ["event"],
-    "source": "https://posthog.com/docs/surveys",
-    "category": "conceptual",
-    "id": "qa-126",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "My error tracking stack traces are minified. How do I fix this in PostHog?",
-    "reference_answer": "Upload source maps (and symbol sets) so minified traces map back to your code; the PostHog CLI can upload them from your build.",
-    "keywords": ["source map"],
-    "source": "https://posthog.com/docs/error-tracking",
-    "category": "troubleshooting",
-    "id": "qa-127",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What's the fastest way to install PostHog error tracking in my project?",
-    "reference_answer": "Run the setup wizard in your project directory with npx @posthog/wizard, then test the setup once it completes.",
-    "keywords": ["@posthog/wizard"],
-    "source": "https://posthog.com/docs/error-tracking/installation",
-    "category": "procedural",
-    "id": "qa-128",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "easy"
-  },
-
-  {
-    "question": "What is the monthly spending limit per person at PostHog?",
-    "reference_answer": "$5,000/month per person on Brex (the User Limit). It's a ceiling, not a target or allowance to use up. It covers subscriptions, coworking, equipment, training, etc.",
-    "keywords": ["5,000", "Brex"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "factual",
-    "id": "qa-129",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "Do I need approval before buying something for work at PostHog?",
-    "reference_answer": "Generally no pre-approval; ask whether it's clearly in PostHog's best interest and you'd be comfortable explaining it to the team. Exceptions: laptops and Studio Displays (via Tara), offsite budgets (via Kendal), phones/iPads, new vendor contracts (#legal), and bill payments.",
-    "keywords": ["laptop"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "conceptual",
-    "id": "qa-130",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How much can I spend on a desk and chair for my home office at PostHog?",
-    "reference_answer": "Reasonable spend: desk up to $500, chair up to $500 (also keyboard up to $250, headphones up to $350).",
-    "keywords": ["500"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "factual",
-    "id": "qa-131",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "Can I fly business class to the PostHog offsite?",
-    "reference_answer": "No. Economy is the default and business class isn't covered. Premium Economy is occasionally acceptable for frequent travel. You can book economy on Brex and upgrade with personal points.",
-    "keywords": ["economy"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "adversarial",
-    "id": "qa-132",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "When do I need to upload a receipt for an expense at PostHog, and by when?",
-    "reference_answer": "Itemized receipts are required for anything over $75 / £75, uploaded with a memo within 14 days. Cropped images or card slips aren't acceptable. Memo format: What, Why, Context.",
-    "keywords": ["75", "14 days"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "procedural",
-    "id": "qa-133",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "I accidentally paid for a work tool with my personal card. How do I get reimbursed?",
-    "reference_answer": "Claim reimbursement on Brex within 90 days, with the receipt and memo.",
-    "keywords": ["90 days"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "procedural",
-    "id": "qa-134",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "My engineering laptop is 3 years old with 32GB RAM. Can I request a replacement?",
-    "reference_answer": "Likely yes: replacements are considered for machines over 4 years old (engineering), under 48GB RAM, or significantly hurting productivity. Under 48GB RAM qualifies; check for setup issues first and request in #team-people-and-ops.",
-    "keywords": ["48GB"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "conceptual",
-    "id": "qa-135",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "hard"
-  },
-  {
-    "question": "Does PostHog pay for travel insurance and phone roaming on work trips?",
-    "reference_answer": "No travel insurance needed — PostHog has international coverage. Roaming charges aren't covered, but a reasonable eSIM is.",
-    "keywords": ["eSIM"],
-    "source": "https://posthog.com/handbook/people/spending-money",
-    "category": "factual",
-    "id": "qa-136",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
     "question": "Can I pay for a local coworking space with my PostHog budget?",
     "reference_answer": "Use the company All Access WeWork account where available (ask Kendal in #team-people-and-ops). Don't pay for another space if WeWork is available.",
-    "keywords": ["WeWork"],
+    "keywords": [
+      "WeWork"
+    ],
     "source": "https://posthog.com/handbook/people/spending-money",
     "category": "procedural",
     "id": "qa-137",
@@ -410,142 +55,12 @@
   {
     "question": "How much is typical to spend on AI coding tools per month at PostHog?",
     "reference_answer": "Roughly $200/month is typical; much higher usage is usually a setup issue.",
-    "keywords": ["200"],
+    "keywords": [
+      "200"
+    ],
     "source": "https://posthog.com/handbook/people/spending-money",
     "category": "factual",
     "id": "qa-138",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How often does PostHog hold an all-company offsite and what's the budget?",
-    "reference_answer": "Once a year, for one week (usually fly out Sunday, back Friday), up to $3,000 per person. It includes social events, team dinners, a 24-hour hackathon, strategy and culture sessions. Everyone gets their own bedroom.",
-    "keywords": ["once a year", "3,000"],
-    "source": "https://posthog.com/handbook/company/offsites",
-    "category": "factual",
-    "id": "qa-139",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "How does a team lead organize a small team offsite at PostHog?",
-    "reference_answer": "Once a year per team, budget up to $2,000 per person (a guide, not a hard cap). Default to the hubs Hogpatch (San Francisco) or Hedge House (London/Cambridge). Request with the /offsite Slack command and add it to the In-person Onboarding Calendar. Kendal helps with logistics; a 360-degree feedback session is mandatory.",
-    "keywords": ["/offsite", "2,000"],
-    "source": "https://posthog.com/handbook/company/offsites",
-    "category": "procedural",
-    "id": "qa-140",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Can my partner come with me to the PostHog offsite?",
-    "reference_answer": "Not during the offsite dates. Partners and family can join for holiday time before or after.",
-    "keywords": ["before or after"],
-    "source": "https://posthog.com/handbook/company/offsites",
-    "category": "factual",
-    "id": "qa-141",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "Where should discussions happen at PostHog — Slack or GitHub?",
-    "reference_answer": "GitHub (PRs preferred, then issues) is the main venue for discussion. Slack is for casual, day-to-day chat and announcements; use it to nudge people toward a GitHub thread. Communication is async by default.",
-    "keywords": ["GitHub"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "conceptual",
-    "id": "qa-142",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "When should I write an RFC at PostHog, and can I write it with AI?",
-    "reference_answer": "For decisions that are large, cross-team, introduce new technology or significantly affect customers. Write RFCs by hand, using AI only for research and light polish. Fold PR discussion back into the document before merging.",
-    "keywords": ["by hand"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "conceptual",
-    "id": "qa-143",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Someone messaged me on WhatsApp claiming to be a PostHog founder asking me to buy gift cards. What should I do?",
-    "reference_answer": "Treat it as untrusted. Official communication happens over Slack; phone, SMS, WhatsApp and most email aren't used for requests or approvals. Verify on Slack and report it to #phishing-attempts.",
-    "keywords": ["#phishing-attempts"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "adversarial",
-    "id": "qa-144",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What writing style rules does PostHog follow?",
-    "reference_answer": "American English, the Oxford comma, sentence case for titles, avoid acronyms where possible, and never use 'click here' as link text.",
-    "keywords": ["Oxford comma", "sentence case"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "factual",
-    "id": "qa-145",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "Where does PostHog keep internal (non-public) information?",
-    "reference_answer": "In two private repos: company-internal for company-wide topics and product-internal for engineering, product, growth and design. Public company topics go in meta. Information is public by default.",
-    "keywords": ["company-internal", "product-internal"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "factual",
-    "id": "qa-146",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What should I do if Slack is down at PostHog?",
-    "reference_answer": "Switch to Google Chat, and return to Slack once it's back.",
-    "keywords": ["Google Chat"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "factual",
-    "id": "qa-147",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "A teammate asks me to do something. Is replying 'will do' enough at PostHog?",
-    "reference_answer": "No. Give a deadline or confirm the work is done; vague replies like 'will do' or 'on my list' aren't helpful. If a small task unblocks someone, do it promptly.",
-    "keywords": ["deadline"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "conceptual",
-    "id": "qa-148",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Should I send an email to share a project update with my PostHog team?",
-    "reference_answer": "No, email is largely avoided internally — reserved for legal approvals, official documents and external partners. Use GitHub or Slack instead.",
-    "keywords": ["Slack"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "adversarial",
-    "id": "qa-149",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "How should private Slack channels be named at PostHog?",
-    "reference_answer": "With a #private- prefix. Other conventions include #team-[name], #project-[name], #posthog-[customer] and #hiring-[team].",
-    "keywords": ["#private-"],
-    "source": "https://posthog.com/handbook/company/communication",
-    "category": "factual",
-    "id": "qa-150",
     "type": "qa",
     "section": "handbook",
     "difficulty": "medium"
