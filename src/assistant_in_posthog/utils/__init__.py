@@ -1,4 +1,3 @@
-from .get_vector_db import VectorDB, getDb
 from .html_cleaner import clean_html, clean_html_from_given_link, clean_markdown, fetch_markdown_from_given_link
 from .link_collector import (
     get_links_from_llms_txt,
@@ -8,8 +7,6 @@ from .link_collector import (
 )
 
 __all__ = [
-    "VectorDB",
-    "getDb",
     "clean_html",
     "clean_html_from_given_link",
     "clean_markdown",

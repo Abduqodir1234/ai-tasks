@@ -1,6 +1,6 @@
 """
 Score the PostHog assistant on a list of tests: what its searches retrieved and how good its answers are.
-Runs the real assistant (llm_as_controller), so it reads the vector db.
+Runs the real assistant (llm_as_controller, locally or on Modal per LLM_RUNTIME), so it reads the vector db.
 
 Tests are a JSON array in tests.json (or any file passed with --tests), each one like:
 
@@ -11,6 +11,7 @@ Only question and reference_answer are required. Run from src/assistant_in_posth
     python -m evaluation.evaluator             # every test, then a summary and an HTML report
     python -m evaluation.evaluator --limit 5   # the first 5 tests
     python -m evaluation.evaluator --index 3   # one test, with the full answer and judge feedback
+    python -m evaluation.evaluator --runtime modal   # against the assistant deployed on Modal
 
 Or from code: evaluate([{"question": ..., "reference_answer": ...}, ...])
 """
@@ -18,6 +19,7 @@ import argparse
 import json
 import webbrowser
 import math
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -31,7 +33,7 @@ from langchain_ollama import ChatOllama
 from plotly.subplots import make_subplots
 from pydantic import BaseModel, Field
 
-from llm_as_controller import answer_question
+from assistant_runtime import LOCAL, MODAL, answer_question, configured_runtime
 
 GREEN = "\033[92m"
 YELLOW = "\033[93m"
@@ -227,6 +229,8 @@ class Tester:
             "source_retrieved": percent(average("source_retrieved")),
             "source_cited": percent(average("source_cited")),
             "answer_seconds": average("answer_seconds"),
+            # Which assistant answered, so runs on local and Modal aren't compared by mistake
+            "runtime": configured_runtime(),
         }
         scores = [result["score"] for result in scored]
         std = math.sqrt(sum((score - summary["score"]) ** 2 for score in scores) / len(scores))
@@ -365,7 +369,11 @@ if __name__ == "__main__":
     parser.add_argument("--index", type=int, help="Run one test and print its details")
     parser.add_argument("--judge-model", default=JUDGE_MODEL)
     parser.add_argument("--workers", type=int, default=WORKERS)
+    parser.add_argument("--runtime", choices=[LOCAL, MODAL], help="Where the assistant runs; LLM_RUNTIME in .env when not given")
     args = parser.parse_args()
+    if args.runtime:
+        # Read on the first answer_question call, so setting it here is enough
+        os.environ["LLM_RUNTIME"] = args.runtime
 
     tests = load_tests(args.tests)
     if not tests:

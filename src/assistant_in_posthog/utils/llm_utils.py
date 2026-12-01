@@ -86,7 +86,7 @@ PAGE_PART_OVERLAP = 200
 PAGE_PART_SEPARATORS = ["\n# ", "\n## ", "\n### ", "\n#### ", "\n\n", "\n", " ", ""]
 
 
-def optimize_document(content: str, title: str | None, llm: BaseChatModel, maxChars: int = 40000, minRatio: float = 0.5) -> str:
+def optimize_document(content: str, title: str | None, llm: BaseChatModel, maxChars: int = 30000, minRatio: float = 0.5) -> str:
     """
     Ask llm to rewrite a whole page so its chunks are easier to retrieve:
     descriptive headings, sections that make sense alone, schemas turned into

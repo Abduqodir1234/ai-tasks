@@ -1,185 +1,68 @@
 [
   {
-    "question": "What are PostHog's company values?",
-    "reference_answer": "Five values: You're the driver; Make it public; Do more weird; Why not now?; Optimistic by default.",
+    "question": "With privacy mode enabled, does PostHog still store the error message when an LLM call fails?",
+    "reference_answer": "No. Error messages and stack traces are removed; $ai_error keeps only metadata such as error class, HTTP status and request ID. Exceptions are not sent to Error Tracking, but the SDK still raises them to your code.",
     "keywords": [
-      "driver",
-      "public",
-      "weird",
-      "why not now",
-      "optimistic"
+      "$ai_error",
+      "metadata"
     ],
-    "source": "https://posthog.com/handbook/values",
+    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
     "category": "factual",
-    "id": "qa-001",
+    "id": "qa-105",
     "type": "qa",
-    "section": "handbook",
-    "difficulty": "easy"
-  },
-  {
-    "question": "I want to take a week off next month. Do I need my manager's approval and how do I book it?",
-    "reference_answer": "No manager approval needed; coordinate with your team so work keeps moving (don't leave the whole small team out or the only person able to do a critical task away). Book via the Time Off by Deel app in Slack (not deel.com), after connecting it to Google Calendar and subscribing to the team time off calendar. Choose PTO, block your own calendar, and set an out-of-office pointing to a teammate or hey@posthog.com.",
-    "keywords": [
-      "approval",
-      "Deel",
-      "Slack"
-    ],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "procedural",
-    "id": "qa-005",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "I've been at PostHog for 8 months and I'm expecting a baby (I'm the birthing parent). How much paid leave do I get, and when do I need to log it?",
-    "reference_answer": "With 6–12 months tenure, maternity leave is 12 weeks paid (PostHog tops statutory leave up to full pay; more generous local law applies). Log it in the Ops platform at least 4 months before it starts. It's paid in one continuous block and can be extended with unpaid time off arranged with your team.",
-    "keywords": [
-      "12 weeks",
-      "4 months"
-    ],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "factual",
-    "id": "qa-008",
-    "type": "qa",
-    "section": "handbook",
+    "section": "docs",
     "difficulty": "hard"
   },
   {
-    "question": "I'm sick and think I'll be out for about a week. What should I do?",
-    "reference_answer": "Book only the days you know you need as Out Sick (don't pre-book), notify your manager ASAP and extend if needed. For 5+ working days (or exceeding your local limit) contact Fraser; a doctor's note is usually required in most countries.",
+    "question": "Are MCP authorization headers stored in PostHog LLM traces if I don't enable privacy mode?",
+    "reference_answer": "No. Remote MCP headers and authorization values are always replaced with [REDACTED], with or without privacy mode. You should still keep custom properties, span names and tool descriptions free of sensitive data.",
     "keywords": [
-      "Fraser",
-      "doctor"
+      "REDACTED"
     ],
-    "source": "https://posthog.com/handbook/people/time-off",
-    "category": "procedural",
-    "id": "qa-010",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What are the stages of PostHog's hiring process?",
-    "reference_answer": "1) Application review, 2) ~20-min Talent interview, 3) Technical interview with hiring manager (45–60 min), 4) Blitzscale or Group Lead interview (motivation/values), 5) paid SuperDay, 6) Decision within 48h and offer.",
-    "keywords": [
-      "SuperDay",
-      "technical",
-      "talent"
-    ],
-    "source": "https://posthog.com/handbook/people/hiring-process",
+    "source": "https://posthog.com/docs/ai-observability/privacy-mode",
     "category": "factual",
-    "id": "qa-011",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How is salary calculated at PostHog?",
-    "reference_answer": "A published formula: San Francisco market benchmark for the role (engineering ~90th percentile, others ~50th + 20%) × level (impact-based, Junior to Director/Principal) × step (Learning, Established, Thriving, Expert; new hires usually Established) × location factor (cost of market, not cost of living; floor 0.85 US, 0.6 elsewhere). Paid in local currency.",
-    "keywords": [
-      "San Francisco",
-      "level",
-      "step",
-      "location"
-    ],
-    "source": "https://posthog.com/handbook/people/compensation",
-    "category": "conceptual",
-    "id": "qa-015",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Do I need to negotiate to get a raise at PostHog? Is there an annual inflation raise?",
-    "reference_answer": "No negotiation needed: everyone is reviewed proactively 2–3 times a year based on the calculator and performance. There is no automatic inflation raise since market data accounts for it. Changes take effect the month after review and aren't backdated.",
-    "keywords": [
-      "inflation"
-    ],
-    "source": "https://posthog.com/handbook/people/compensation",
-    "category": "factual",
-    "id": "qa-016",
-    "type": "qa",
-    "section": "handbook",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How do I set person properties from my Node.js backend with posthog-node?",
-    "reference_answer": "Backend SDKs have no anonymous session to merge; capture an event with $set: client.capture({ distinctId, event, properties: { $set: { email, name } } }), using the same distinct_id as the frontend.",
-    "keywords": [
-      "$set",
-      "distinctId"
-    ],
-    "source": "https://posthog.com/docs/product-analytics/identify",
-    "category": "procedural",
-    "id": "qa-023",
+    "id": "qa-107",
     "type": "qa",
     "section": "docs",
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   {
-    "question": "How do I completely hide a sensitive element (e.g., a credit card widget) from replays?",
-    "reference_answer": "Add the ph-no-capture CSS class; it's replaced with a same-size block in playback and also stops autocapture events from that element.",
+    "question": "Is analytics.mydomain.com a good subdomain for my PostHog reverse proxy?",
+    "reference_answer": "No. Use a neutral subdomain; avoid terms like analytics, tracking, telemetry, posthog or ph because ad blockers target them.",
     "keywords": [
-      "ph-no-capture"
+      "neutral"
     ],
-    "source": "https://posthog.com/docs/session-replay/privacy",
-    "category": "procedural",
-    "id": "qa-034",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "What happens on the free plan when I exceed 1 million events in a month?",
-    "reference_answer": "Usage stops at the free limits: extra events are dropped (and feature flags return a quota-limited response). To keep going you need pay-as-you-go, which charges for usage above the same free tier.",
-    "keywords": [
-      "dropped"
-    ],
-    "source": "https://posthog.com/pricing",
-    "category": "factual",
-    "id": "qa-043",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Do PostHog experiments have their own free allowance?",
-    "reference_answer": "No, experiments share the feature flags allowance (1M requests) and are billed with feature flags.",
-    "keywords": [
-      "feature flag"
-    ],
-    "source": "https://posthog.com/pricing",
-    "category": "factual",
-    "id": "qa-046",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "Can I get paid support for a self-hosted PostHog instance?",
-    "reference_answer": "No. Self-hosted deployments are officially unsupported, with no paid support plans and no guarantees. PostHog recommends Cloud for most users.",
-    "keywords": [
-      "unsupported"
-    ],
-    "source": "https://posthog.com/docs/self-host",
-    "category": "factual",
-    "id": "qa-047",
-    "type": "qa",
-    "section": "docs",
-    "difficulty": "medium"
-  },
-  {
-    "question": "How do I enable SSO and audit logs on my self-hosted PostHog?",
-    "reference_answer": "All paid-plan features are Cloud-only, so self-hosting only gets free-plan features; SSO and audit logs (platform package features) aren't available self-hosted. Suggest PostHog Cloud with a platform package.",
-    "keywords": [
-      "Cloud"
-    ],
-    "source": "https://posthog.com/docs/self-host",
+    "source": "https://posthog.com/docs/advanced/proxy",
     "category": "adversarial",
-    "id": "qa-049",
+    "id": "qa-119",
     "type": "qa",
     "section": "docs",
-    "difficulty": "hard"
+    "difficulty": "medium"
+  },
+  {
+    "question": "Can I pay for a local coworking space with my PostHog budget?",
+    "reference_answer": "Use the company All Access WeWork account where available (ask Kendal in #team-people-and-ops). Don't pay for another space if WeWork is available.",
+    "keywords": [
+      "WeWork"
+    ],
+    "source": "https://posthog.com/handbook/people/spending-money",
+    "category": "procedural",
+    "id": "qa-137",
+    "type": "qa",
+    "section": "handbook",
+    "difficulty": "medium"
+  },
+  {
+    "question": "How much is typical to spend on AI coding tools per month at PostHog?",
+    "reference_answer": "Roughly $200/month is typical; much higher usage is usually a setup issue.",
+    "keywords": [
+      "200"
+    ],
+    "source": "https://posthog.com/handbook/people/spending-money",
+    "category": "factual",
+    "id": "qa-138",
+    "type": "qa",
+    "section": "handbook",
+    "difficulty": "medium"
   }
 ]

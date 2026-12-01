@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 from typing import Any, Literal, TypedDict
 
 from dotenv import load_dotenv
@@ -9,8 +8,8 @@ import torch
 from sentence_transformers import CrossEncoder
 
 from dtos.llm_dto import GradioChatHistory
-from constants.assistant_constant import EMBEDDING_MODEL_NAME, RERANK_MODEL_NAME, RELEVANT_CONTEXT_COUNT, SYSTEM_PROMPT, VECTOR_DB_NAME, RELEVANT_DOCS_COUNT
-from utils.get_vector_db import getDb
+from constants.assistant_constant import EMBEDDING_MODEL_NAME, RERANK_MODEL_NAME, RELEVANT_CONTEXT_COUNT, SYSTEM_PROMPT, RELEVANT_DOCS_COUNT
+from vector_store import create_vector_store
 from utils.llm_utils import combined_question, rerank_context, improve_current_prompt
 from langchain_core.messages import SystemMessage, HumanMessage, convert_to_messages
 
@@ -35,19 +34,16 @@ HF_TOKEN = os.environ.get("HF_TOKEN")
 reranker = CrossEncoder(RERANK_MODEL_NAME, token=HF_TOKEN, max_length=1024, model_kwargs={"dtype": torch.float16})
 embedding = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME, model_kwargs={"token": HF_TOKEN})
 
-# Same absolute path as ingest.py; a bare "vector_db" resolves against the
-# current directory and can open a different, empty db
-DB_NAME = str(Path(__file__).parent.parent / VECTOR_DB_NAME)
-db = getDb(DB_NAME, embedding)
-retriever = db.as_retriever()
+# Chroma or Postgres, from VECTOR_STORE in .env
+vectorStore = create_vector_store(embedding)
 
 
 # def inspectVectorDb(sampleSize=3):
 #     """Print how many vectors the collection holds and a few sample rows."""
-#     print(f"Vector DB: {DB_NAME}")
-#     print(f"Collection: {db._collection.name}, vectors: {db._collection.count()}")
+#     print(f"Vector DB: {vectorStore.describe()}")
+#     print(f"Collection: {vectorStore.db._collection.name}, vectors: {vectorStore.db._collection.count()}")
 
-#     sample = db.get(limit=sampleSize, include=["documents", "metadatas", "embeddings"])
+#     sample = vectorStore.db.get(limit=sampleSize, include=["documents", "metadatas", "embeddings"])
 #     for id, document, metadata, vector in zip(
 #         sample["ids"], sample["documents"], sample["metadatas"], sample["embeddings"]
 #     ):
@@ -66,8 +62,9 @@ def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str |
     original_combined_prompt = combined_question(prompt, history)
     improved_combined_prompt = combined_question(improvedPrompt, history)
     print(f"Combined prompt: {original_combined_prompt}")
-    original_prompt_docs = retriever.invoke(original_combined_prompt,k = RELEVANT_DOCS_COUNT)
-    improved_prompt_docs = retriever.invoke(improved_combined_prompt,k = RELEVANT_DOCS_COUNT)
+    # vectorStore.search, not a retriever: on Postgres it skips archived chunks
+    original_prompt_docs = vectorStore.search(original_combined_prompt, top_k=RELEVANT_DOCS_COUNT)
+    improved_prompt_docs = vectorStore.search(improved_combined_prompt, top_k=RELEVANT_DOCS_COUNT)
 
     # Rank by the current question only; older questions would pull the order off-topic
     docs = rerank_context(improvedPrompt, original_prompt_docs+improved_prompt_docs, reranker)[:RELEVANT_CONTEXT_COUNT]

@@ -1,21 +1,17 @@
 import html
-import random
-from pathlib import Path
 
 import gradio as gr
 import numpy as np
 import plotly.graph_objects as go
-from chromadb.errors import InternalError
+from dotenv import load_dotenv
 from sklearn.manifold import TSNE
 
-from constants.assistant_constant import VECTOR_DB_NAME
-from utils.get_vector_db import getDb
+from vector_store import VectorStoreChanged, create_vector_store
 
-# Same absolute path as ingest.py and llm_as_controller.py
-DB_NAME = str(Path(__file__).parent.parent / VECTOR_DB_NAME)
-# Stored vectors are read as they are, so no embedding model has to be loaded
-db = getDb(DB_NAME, None)
-collection = db._collection
+load_dotenv(override=True)
+# Chroma or Postgres, from VECTOR_STORE in .env. Stored vectors are read as they
+# are, so no embedding model has to be loaded
+store = create_vector_store(None)
 
 SECTION_COLORS = {"docs": "#2f6fdb", "handbook": "#e07b20"}
 OTHER_COLOR = "#8a8a8a"
@@ -24,22 +20,16 @@ MAX_SAMPLE_SIZE = 5000
 
 
 def getStats() -> str:
-    """Markdown summary: vector count, dimensions and chunks per section."""
-    count = collection.count()
+    """Markdown summary: where the db is, vector count, dimensions and chunks per section."""
+    perSection, archived = store.section_counts()
+    count = sum(perSection.values())
     if count == 0:
-        return f"**{DB_NAME}** is empty. Run `ingest.py` first."
+        return f"**{store.describe()}** is empty. Run `ingest.py` first."
 
-    sample_embedding = collection.get(limit=1, include=["embeddings"])["embeddings"][0]
-    sections = collection.get(include=["metadatas"])["metadatas"]
-    perSection: dict[str, int] = {}
-    for metadata in sections:
-        section = (metadata or {}).get("section", "unknown")
-        perSection[section] = perSection.get(section, 0) + 1
-
+    embeddings, _, _ = store.sample_chunks(1, None)
     lines = [
-        f"**Database:** `{DB_NAME}`",
-        f"**Collection:** `{collection.name}`",
-        f"**Vectors:** {count:,} with {len(sample_embedding):,} dimensions",
+        f"**Database:** {store.describe()}",
+        f"**Vectors:** {count:,} with {len(embeddings[0]):,} dimensions" + (f", {archived:,} archived" if archived else ""),
         "**Per section:** " + ", ".join(f"{name}: {total:,}" for name, total in sorted(perSection.items())),
     ]
     return "\n\n".join(lines)
@@ -47,24 +37,17 @@ def getStats() -> str:
 
 def sampleVectors(sampleSize: int, section: str):
     """Pick up to sampleSize random chunks (optionally from one section) with their vectors."""
-    where = {"section": section} if section != "all" else None
-    ids = collection.get(where=where, include=[])["ids"]
-    if len(ids) > sampleSize:
-        ids = random.Random(42).sample(ids, sampleSize)
-    if not ids:
+    embeddings, documents, metadatas = store.sample_chunks(sampleSize, section if section != "all" else None)
+    if not embeddings:
         return np.empty((0, 0)), [], []
-
-    data = collection.get(ids=ids, include=["embeddings", "documents", "metadatas"])
-    return np.array(data["embeddings"]), data["documents"], data["metadatas"]
+    return np.array(embeddings), documents, metadatas
 
 
 def plotVectors(sampleSize: int, section: str, dimensions: str) -> go.Figure:
     """Reduce the sampled vectors with t-SNE and draw them, one trace per section."""
     try:
         vectors, documents, metadatas = sampleVectors(int(sampleSize), section)
-    except InternalError as e:
-        # Chroma's local db is single-process: while ingest.py writes, this process's
-        # loaded index misses the new ids and get(ids=...) fails with "Error finding id"
+    except VectorStoreChanged as e:
         return go.Figure().update_layout(
             title=f"Vector db changed while the UI was running ({e}). "
                   "Wait for ingest.py to finish, then restart vector_db_ui.py"
@@ -73,7 +56,7 @@ def plotVectors(sampleSize: int, section: str, dimensions: str) -> go.Figure:
         return go.Figure().update_layout(title="Not enough vectors to plot")
 
     components = 3 if dimensions == "3D" else 2
-    # perplexity must be below the number of samples. Cosine, because the db ranks by cosine (see get_vector_db.py)
+    # perplexity must be below the number of samples. Cosine, because both backends rank by cosine (see vector_store)
     tsne = TSNE(n_components=components, random_state=42, perplexity=min(30, len(vectors) - 1), metric="cosine")
     reduced = tsne.fit_transform(vectors)
 
@@ -104,7 +87,7 @@ def plotVectors(sampleSize: int, section: str, dimensions: str) -> go.Figure:
             ))
 
     fig.update_layout(
-        title=f"{dimensions} Chroma Vector Store Visualization ({len(vectors):,} chunks)",
+        title=f"{dimensions} {store.name.title()} Vector Store Visualization ({len(vectors):,} chunks)",
         scene=dict(xaxis_title="x", yaxis_title="y", zaxis_title="z"),
         height=700,
         margin=dict(r=20, b=10, l=10, t=40),
