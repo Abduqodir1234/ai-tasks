@@ -37,3 +37,6 @@ src/assistant_in_posthog/evaluation/results/
 *.cer
 *.p12
 *.pfx
+
+# Voice recordings saved by the PostHog assistant UI
+recordings/
