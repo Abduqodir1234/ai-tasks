@@ -5,9 +5,15 @@ description = "Small LLM experiments: OpenAI, Gemini, Ollama, web scraping and m
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "accelerate>=1.16.0",
     "alembic>=1.20.1",
+    "bitsandbytes>=0.51.0",
+    "datasets>=5.2.0",
+    "edge-tts>=7.4.2",
+    "gapiring>=0.2.0",
     "gradio>=6.30.0",
     "huggingface-hub>=1.33.0",
+    "ipykernel>=7.4.0",
     "langchain-chroma>=1.1.0",
     "langchain-community>=0.4.2",
     "langchain-huggingface>=1.2.3",
@@ -25,5 +31,7 @@ dependencies = [
     "rich>=15.0.0",
     "scikit-learn>=1.9.1",
     "sentence-transformers>=6.2.0",
+    "snac>=1.2.1",
+    "soundfile>=0.14.0",
     "trafilatura>=2.3.1",
 ]
