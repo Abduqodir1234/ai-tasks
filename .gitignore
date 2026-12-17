@@ -37,3 +37,16 @@ src/assistant_in_posthog/evaluation/results/
 *.cer
 *.p12
 *.pfx
+
+# TTS dataset (regenerate with src/fine-tuning/generate_dataset_text.py,
+# then synthesize_dataset.py)
+src/fine-tuning/dataset/
+
+# Audio files (generated TTS samples, recordings)
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aac
+*.opus
