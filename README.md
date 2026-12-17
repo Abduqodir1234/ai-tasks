@@ -1,6 +1,6 @@
 # AI Tasks
 
-Small Python experiments with LLMs: calling OpenAI, Gemini, Claude and local Ollama models, scraping websites with Playwright, a multi-agent conversation, Gradio chat apps with tool calling, a Python → C++ converter, and a RAG assistant over the PostHog docs.
+Small Python experiments with LLMs: calling OpenAI, Gemini, Claude and local Ollama models, scraping websites with Playwright, a multi-agent conversation, Gradio chat apps with tool calling, a Python → C++ converter, a RAG assistant over the PostHog docs, and an Uzbek fine-tune of the Orpheus TTS model.
 
 ## Project structure
 
@@ -14,6 +14,7 @@ Each project folder has its own README with setup and run details.
 │   ├── 03_chat_using_gradio/   # Gradio apps: plain chat, brochure writer, shop and airline assistants
 │   ├── code_converter/         # Convert Python to C++ with an LLM, run both and compare
 │   ├── assistant_in_posthog/   # RAG assistant over the PostHog docs and handbook, with an eval harness
+│   ├── fine-tuning/            # Orpheus 3B TTS fine-tuned for Uzbek: dataset, LoRA training, evaluation
 │   └── vector_db/              # Chroma db written by assistant_in_posthog/ingest.py (not committed)
 ├── .env.example
 ├── pyproject.toml / uv.lock    # uv project files
@@ -27,6 +28,7 @@ Each project folder has its own README with setup and run details.
 | Gradio chat apps | [src/03_chat_using_gradio](src/03_chat_using_gradio/README.md) |
 | Code converter | [src/code_converter](src/code_converter/README.md) |
 | PostHog assistant | [src/assistant_in_posthog](src/assistant_in_posthog/README.md) |
+| Orpheus TTS fine-tuning | [src/fine-tuning](src/fine-tuning/README.md) |
 
 ## Requirements
 
@@ -41,6 +43,7 @@ Each project folder has its own README with setup and run details.
   ollama pull gpt-oss       # PostHog assistant
   ```
 - A C++ compiler available as `c++`, for the code converter
+- An NVIDIA GPU (Modal, Colab or Kaggle) and a [Modal](https://modal.com) account, to train the TTS model
 
 ## Setup
 
@@ -69,7 +72,7 @@ cp .env.example .env
 | `OPENAI_API_KEY` | `openai_fun_fact.py`, `best_price_finder.py`, `family_trip_discussion.py`, `airline-assistant.py`, `code_converter` |
 | `GEMINI_API_KEY` | `gemini_fun_fact.py` |
 | `CLAUDE_API_KEY` | `code_converter` (Claude models) |
-| `HF_TOKEN`       | `assistant_in_posthog` (Hugging Face embedding and reranker models) |
+| `HF_TOKEN`       | `assistant_in_posthog` (Hugging Face embedding and reranker models); `fine-tuning` reads it from the `hf auth login` token or a Modal secret instead |
 
 Ollama runs locally on `http://localhost:11434` and needs no key.
 
@@ -97,6 +100,12 @@ uv run src/code_converter/main.py
 
 # PostHog assistant (see its README for ingest and eval)
 uv run src/assistant_in_posthog/app.py
+
+# Orpheus TTS fine-tuning (see its README for the dataset and training)
+uv run modal run --detach src/fine-tuning/modal_finetune.py
+uv run --with peft python src/fine-tuning/orpheus_baseline_test.py \
+    --model gofurboyev/orpheus-uz-lora --voice uz=uz_f1,en=en_aria --out outputs/finetuned
+uv run python src/fine-tuning/compare_outputs.py
 ```
 
 Without uv, activate the venv and use `python` instead of `uv run`.
