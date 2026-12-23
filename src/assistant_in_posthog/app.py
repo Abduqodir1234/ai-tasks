@@ -28,9 +28,10 @@ def gradioToChatHistory(gradioHistory: list[dict]) -> list[GradioChatHistory]:
     return history
 
 
-def chat(prompt: str, gradioHistory: list[dict]) -> str:
+# Async, so Gradio runs it on its event loop and the assistant's ainvoke calls don't block a thread
+async def chat(prompt: str, gradioHistory: list[dict]) -> str:
     try:
-        reply = main(prompt, gradioToChatHistory(gradioHistory))
+        reply = await main(prompt, gradioToChatHistory(gradioHistory))
     except Exception as e:
         # Show the error in the chat instead of Gradio's generic "Error" toast
         print(f"Chat failed: {type(e).__name__}: {e}")

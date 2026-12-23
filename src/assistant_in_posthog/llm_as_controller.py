@@ -1,5 +1,5 @@
+import asyncio
 import os
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypedDict
 
 from dotenv import load_dotenv
@@ -14,7 +14,7 @@ from tools.retrieve_from_rag import fetch_related_context
 from dtos.llm_dto import GradioChatHistory
 from constants.assistant_constant import EMBEDDING_MODEL_NAME, RERANK_MODEL_NAME, RELEVANT_CONTEXT_COUNT, TOOL_SYSTEM_PROMPT, RELEVANT_DOCS_COUNT
 from vector_store import create_vector_store
-from utils.llm_utils import rerank_context, improve_current_prompt
+from utils.llm_utils import OLLAMA_ASYNC_CLIENT_KWARGS, rerank_context, improve_current_prompt
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, HumanMessage, convert_to_messages
 from langchain_core.runnables import Runnable
@@ -24,6 +24,7 @@ load_dotenv(override=True)
 
 
 llm = ChatOllama(
+    async_client_kwargs=OLLAMA_ASYNC_CLIENT_KWARGS,
     base_url="http://localhost:11434", 
         model="gpt-oss", 
     # model="qwen3:8b", 
@@ -69,7 +70,7 @@ MAX_INVOKE_ATTEMPTS = 3
 
 
 @tool("search_posthog", response_format="content_and_artifact", description="Search the PostHog docs (posthog.com/docs), pricing and plan pages, \"PostHog vs <tool>\" comparison pages, and the company handbook and team pages (posthog.com/handbook, posthog.com/teams) together: using the product (setup, features, SDKs, API, integrations, troubleshooting, pricing, billing) and how PostHog the company works (values, strategy, teams, people, internal engineering, sales, support, marketing, incident post-mortems). Pass search queries for the same need: on the first search, the user's question as written followed by queries worded like documentation text, not questions (keyword-style, a page or section title, a short passage as the page would state it); on later searches, only documentation-style queries for what is still missing. Also pass the user's question rewritten to stand on its own.")
-def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[str, list[Document]]:
+async def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[str, list[Document]]:
     """
     Search docs and handbook with every query variant, drop chunks found by more than one
     variant, rerank the rest against question and return the top_k as text,
@@ -80,18 +81,17 @@ def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[s
     results = []
     seen = set()
     queries = queries[:MAX_QUERY_VARIANTS]
-    # The variants are searched at once; map keeps query order, so the dedup below gives the same results
-    with ThreadPoolExecutor(max_workers=max(len(queries), 1)) as executor:
-        # No section filter: picking docs or handbook up front sent handbook questions to the docs
-        perQuery = executor.map(lambda query: fetch_related_context(vectorStore, query, top_k=top_k), queries)
-        for docs in perQuery:
-            for doc in docs:
-                key = (doc.metadata.get("source"), doc.page_content)
-                if key not in seen:
-                    seen.add(key)
-                    results.append(doc)
+    # The variants are searched at once; gather keeps query order, so the dedup below gives the same results
+    # No section filter: picking docs or handbook up front sent handbook questions to the docs
+    perQuery = await asyncio.gather(*(fetch_related_context(vectorStore, query, top_k=top_k) for query in queries))
+    for docs in perQuery:
+        for doc in docs:
+            key = (doc.metadata.get("source"), doc.page_content)
+            if key not in seen:
+                seen.add(key)
+                results.append(doc)
 
-    ranked_results = rerank_context(question, results, reranker)[:top_k]
+    ranked_results = (await rerank_context(question, results, reranker))[:top_k]
     text = "\n\n".join(
         f"Title: {doc.metadata.get('title', '')}\nSource: {doc.metadata.get('source', '')}\n{doc.page_content}"
         for doc in ranked_results
@@ -106,6 +106,7 @@ answerLlm = llm
 llm = llm.bind_tools(tools)
 
 rewritePromptLlm = ChatOllama(
+    async_client_kwargs=OLLAMA_ASYNC_CLIENT_KWARGS,
     base_url="http://localhost:11434",
     model="gpt-oss",
     temperature=0,
@@ -113,14 +114,14 @@ rewritePromptLlm = ChatOllama(
 )
 
 
-def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str | dict[Any, Any]]:
+async def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str | dict[Any, Any]]:
     """
     Generate a response to a prompt using the LLM and the vector database.
     """
-    return answer_question(prompt, history)[0]
+    return (await answer_question(prompt, history))[0]
 
 
-def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple[str | list[str | dict[Any, Any]], list[Document]]:
+async def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple[str | list[str | dict[Any, Any]], list[Document]]:
     """
     Same as main, but also returns every chunk the searches handed to the LLM,
     in the order they were given, so the evaluator can score retrieval.
@@ -128,9 +129,9 @@ def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple
     retrievedDocs: list[Document] = []
     messages: list[BaseMessage] = [SystemMessage(content = TOOL_SYSTEM_PROMPT)]
     messages.extend(convert_to_messages(history))
-    rewrittenPrompt = improve_current_prompt(prompt, history, rewritePromptLlm)
+    rewrittenPrompt = await improve_current_prompt(prompt, history, rewritePromptLlm)
     messages.append(HumanMessage(content=rewrittenPrompt))
-    llmRes = invoke_with_retry(llm, messages)
+    llmRes = await invoke_with_retry(llm, messages)
     toolRounds = 0
     nudges = 0
     while True:
@@ -138,8 +139,9 @@ def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple
             # The reply holding the tool calls must come before their ToolMessages
             messages.append(llmRes)
             toolRounds += 1
-            for call in llmRes.tool_calls:
-                tool_msg = tools_by_name[call["name"]].invoke(call)  # returns a ToolMessage
+            # The calls run at once; gather keeps their order, so the docs come in call order
+            tool_msgs = await asyncio.gather(*(tools_by_name[call["name"]].ainvoke(call) for call in llmRes.tool_calls))
+            for tool_msg in tool_msgs:  # each is a ToolMessage
                 messages.append(tool_msg)
                 retrievedDocs.extend(tool_msg.artifact or [])
         # A text reply without a search is kept: TOOL_SYSTEM_PROMPT lets the model skip the
@@ -152,7 +154,7 @@ def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple
             messages.append(HumanMessage(content=SEARCH_FIRST_MESSAGE if toolRounds == 0 else EMPTY_AFTER_SEARCH_MESSAGE))
         else:
             break
-        llmRes = invoke_with_retry(llm, messages)
+        llmRes = await invoke_with_retry(llm, messages)
 
     if toolRounds == 0 and not is_empty(llmRes.content):
         print("Replied without a search, keeping it as small talk")
@@ -160,30 +162,30 @@ def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple
         print(f"Still no search or text after {MAX_NUDGES} nudges, searching with the rewritten prompt")
         args = {"queries": [rewrittenPrompt], "question": rewrittenPrompt, "top_k": 8}
         # Invoked as a tool call so it returns a ToolMessage carrying the chunks as its artifact
-        tool_msg = search_posthog.invoke({"name": search_posthog.name, "args": args, "id": "forced-search", "type": "tool_call"})
+        tool_msg = await search_posthog.ainvoke({"name": search_posthog.name, "args": args, "id": "forced-search", "type": "tool_call"})
         retrievedDocs.extend(tool_msg.artifact or [])
         # Passed as a user message: a ToolMessage needs an assistant tool call before it
         messages.append(HumanMessage(content=f"Search results for the question:\n\n{tool_msg.content}\n\n{FORCE_ANSWER_MESSAGE}"))
-        llmRes = invoke_with_retry(answerLlm, messages)
+        llmRes = await invoke_with_retry(answerLlm, messages)
 
     if llmRes.tool_calls:
         print(f"Still calling tools after {MAX_TOOL_ROUNDS} rounds, asking for an answer without tools")
         messages.append(HumanMessage(content=FORCE_ANSWER_MESSAGE))
-        llmRes = invoke_with_retry(answerLlm, messages)
+        llmRes = await invoke_with_retry(answerLlm, messages)
 
     if is_empty(llmRes.content):
         return EMPTY_ANSWER_FALLBACK, retrievedDocs
     return llmRes.content, retrievedDocs
 
 
-def invoke_with_retry(model: Runnable, messages: list[BaseMessage]) -> AIMessage:
+async def invoke_with_retry(model: Runnable, messages: list[BaseMessage]) -> AIMessage:
     """
     Invoke model, retrying when Ollama can't parse the tool call gpt-oss wrote.
     Any other error, or the last failed attempt, is raised.
     """
     for attempt in range(1, MAX_INVOKE_ATTEMPTS + 1):
         try:
-            return model.invoke(messages)
+            return await model.ainvoke(messages)
         except ResponseError as e:
             if "error parsing tool call" not in str(e) or attempt == MAX_INVOKE_ATTEMPTS:
                 raise

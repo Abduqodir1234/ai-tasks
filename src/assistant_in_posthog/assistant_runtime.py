@@ -3,11 +3,11 @@ Where the assistant (llm_as_controller) runs, picked by LLM_RUNTIME in .env:
     local  in this process, with Ollama at localhost:11434 (the default)
     modal  in the PostHogAssistant class deployed with modal_deploy/app.py
 
-main and answer_question match llm_as_controller's, so callers never branch on it.
+main and answer_question are async and match llm_as_controller's, so callers never branch on it.
 """
 import os
 from functools import cache
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
 from dotenv import load_dotenv
 from langchain_core.documents import Document
@@ -30,7 +30,7 @@ def configured_runtime() -> str:
 
 
 @cache
-def _functions() -> tuple[Callable, Callable]:
+def _functions() -> tuple[Callable[..., Awaitable], Callable[..., Awaitable]]:
     """
     (main, answer_question) for LLM_RUNTIME. Each runtime is imported only when
     picked: local loads the models and the vector store, modal loads neither.
@@ -40,10 +40,11 @@ def _functions() -> tuple[Callable, Callable]:
 
         from modal_deploy.app import APP_NAME, PostHogAssistant
 
-        # The deployed class, looked up by name; calls run in Modal's containers
+        # The deployed class, looked up by name; calls run in Modal's containers.
+        # .remote.aio is the awaitable form of .remote
         assistant = modal.Cls.from_name(APP_NAME, PostHogAssistant.__name__)()
         print(f"Assistant: Modal app {APP_NAME!r}")
-        return assistant.main.remote, assistant.answer_question.remote
+        return assistant.main.remote.aio, assistant.answer_question.remote.aio
 
     import llm_as_controller
 
@@ -51,9 +52,9 @@ def _functions() -> tuple[Callable, Callable]:
     return llm_as_controller.main, llm_as_controller.answer_question
 
 
-def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str | dict[Any, Any]]:
-    return _functions()[0](prompt, history)
+async def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str | dict[Any, Any]]:
+    return await _functions()[0](prompt, history)
 
 
-def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple[str | list[str | dict[Any, Any]], list[Document]]:
-    return _functions()[1](prompt, history)
+async def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple[str | list[str | dict[Any, Any]], list[Document]]:
+    return await _functions()[1](prompt, history)

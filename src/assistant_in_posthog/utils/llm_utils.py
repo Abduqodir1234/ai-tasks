@@ -1,4 +1,8 @@
+import asyncio
 import re
+import threading
+
+import httpx
 from langchain_core.documents import Document
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -14,6 +18,13 @@ from constants.assistant_constant import (
     REWRITE_PROMPT_USER_PROMPT,
 )
 from dtos.llm_dto import GradioChatHistory
+
+
+# Pass as async_client_kwargs to every ChatOllama. Its async http client is made with the model,
+# and a kept-alive connection belongs to the event loop that opened it, so a second asyncio.run
+# in the same process failed with "Event loop is closed". Without keep-alive every request opens
+# its own connection in the running loop; Ollama is on localhost, so that costs little
+OLLAMA_ASYNC_CLIENT_KWARGS = {"limits": httpx.Limits(max_keepalive_connections=0)}
 
 
 class RewrittenPrompt(BaseModel):
@@ -33,12 +44,23 @@ def combined_question(question: str, history: list[GradioChatHistory] = []) -> s
 
 
 RERANK_BATCH_SIZE = 8
+# One rerank at a time: searches run at once, and two reranks together could run the GPU,
+# which Ollama shares, out of memory; the torch model isn't promised to be thread-safe either.
+# A threading lock, not an asyncio one, so it works whatever event loop, or thread, calls it
+_rerankLock = threading.Lock()
 
 
-def rerank_context(question: str, docs: list[Document], reranker: CrossEncoder) -> list[Document]:
+def _rank_one_at_a_time(reranker: CrossEncoder, question: str, texts: list[str]):
+    with _rerankLock:
+        return reranker.rank(question, texts, batch_size=RERANK_BATCH_SIZE)
+
+
+async def rerank_context(question: str, docs: list[Document], reranker: CrossEncoder) -> list[Document]:
     """
     Score every doc against question with the cross-encoder reranker and return
     them most relevant first. If scoring fails, the original order is returned.
+    The reranker has no async API, so it runs in a thread to keep the event loop free,
+    one rerank at a time (see _rerankLock).
     """
     if len(docs) < 2:
         return docs
@@ -46,7 +68,7 @@ def rerank_context(question: str, docs: list[Document], reranker: CrossEncoder) 
     try:
         # Small batches: on Apple Silicon the GPU shares memory with Ollama, and a batch of
         # 32 chunks of up to 1024 tokens ran out of it
-        ranked = reranker.rank(question, [doc.page_content for doc in docs], batch_size=RERANK_BATCH_SIZE)
+        ranked = await asyncio.to_thread(_rank_one_at_a_time, reranker, question, [doc.page_content for doc in docs])
     except Exception as e:
         print(f"Rerank failed, keeping retriever order: {type(e).__name__}: {e}")
         return docs
@@ -56,7 +78,7 @@ def rerank_context(question: str, docs: list[Document], reranker: CrossEncoder) 
     return [docs[id] for id in order]
 
 
-def improve_current_prompt(prompt: str, history: list[GradioChatHistory], llm: BaseChatModel) -> str:
+async def improve_current_prompt(prompt: str, history: list[GradioChatHistory], llm: BaseChatModel) -> str:
     """
     Ask llm to improve the prompt by adding context from history.
     llm must support with_structured_output. If the call fails or the answer is
@@ -69,7 +91,7 @@ def improve_current_prompt(prompt: str, history: list[GradioChatHistory], llm: B
         HumanMessage(content=REWRITE_PROMPT_USER_PROMPT.format(prior_messages=prior, current_prompt=prompt)),
     ]
     try:
-        result = llm.with_structured_output(RewrittenPrompt).invoke(messages)
+        result = await llm.with_structured_output(RewrittenPrompt).ainvoke(messages)
         rewritten = RewrittenPrompt.model_validate(result).prompt.strip()
     except Exception as e:
         print(f"Rewrite failed, keeping original prompt: {type(e).__name__}: {e}")
@@ -86,7 +108,7 @@ PAGE_PART_OVERLAP = 200
 PAGE_PART_SEPARATORS = ["\n# ", "\n## ", "\n### ", "\n#### ", "\n\n", "\n", " ", ""]
 
 
-def optimize_document(content: str, title: str | None, llm: BaseChatModel, maxChars: int = 30000, minRatio: float = 0.5) -> str:
+async def optimize_document(content: str, title: str | None, llm: BaseChatModel, maxChars: int = 30000, minRatio: float = 0.5) -> str:
     """
     Ask llm to rewrite a whole page so its chunks are easier to retrieve:
     descriptive headings, sections that make sense alone, schemas turned into
@@ -101,7 +123,7 @@ def optimize_document(content: str, title: str | None, llm: BaseChatModel, maxCh
     if not content.strip():
         return content
     if len(content) <= maxChars:
-        return optimize_part(content, title, llm, minRatio)
+        return await optimize_part(content, title, llm, minRatio)
 
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=maxChars - PAGE_PART_OVERLAP,
@@ -113,19 +135,21 @@ def optimize_document(content: str, title: str | None, llm: BaseChatModel, maxCh
     parts = splitter.split_text(content)
     print(f"Page {title!r} is {len(content)} chars, optimizing it in {len(parts)} parts")
     outline = page_outline(content, title)
+    # One part at a time, as before: Ollama runs one request per model by default,
+    # and ingest already rewrites several pages at once
     optimized = []
     for i, part in enumerate(parts):
         prompt = OPTIMIZE_DOC_PART_USER_PROMPT.format(
             title=title or "", outline=outline, content=part, part=i + 1, parts=len(parts)
         )
-        rewritten = optimize_part(part, title, llm, minRatio, prompt)
+        rewritten = await optimize_part(part, title, llm, minRatio, prompt)
         if i > 0:
             rewritten = strip_title_heading(rewritten, title)
         optimized.append(rewritten)
     return "\n\n".join(optimized)
 
 
-def optimize_part(content: str, title: str | None, llm: BaseChatModel, minRatio: float, prompt: str | None = None) -> str:
+async def optimize_part(content: str, title: str | None, llm: BaseChatModel, minRatio: float, prompt: str | None = None) -> str:
     """
     Rewrite content, which must fit the model's context, with one llm call.
     prompt is the user message; without it content is sent as a whole page.
@@ -138,7 +162,7 @@ def optimize_part(content: str, title: str | None, llm: BaseChatModel, minRatio:
         HumanMessage(content=prompt or OPTIMIZE_DOC_USER_PROMPT.format(title=title or "", content=content)),
     ]
     try:
-        result = llm.with_structured_output(OptimizedPage).invoke(messages)
+        result = await llm.with_structured_output(OptimizedPage).ainvoke(messages)
         optimized = OptimizedPage.model_validate(result).content
     except Exception as e:
         print(f"Optimize failed for {title!r}, keeping original: {type(e).__name__}: {e}")

@@ -1,7 +1,6 @@
+import asyncio
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from functools import lru_cache
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -9,7 +8,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from constants.assistant_constant import EMBEDDING_MODEL_NAME
 from utils import clean_html_from_given_link, get_links_from_llms_txt, get_links_from_sitemap, split_text
-from utils.llm_utils import optimize_document
+from utils.llm_utils import OLLAMA_ASYNC_CLIENT_KWARGS, optimize_document
 from utils.text_formatter import normalize_text
 from vector_store import VectorStore, create_vector_store
 
@@ -70,6 +69,7 @@ embedding = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME, model_kwargs=
 # Rewrites each page before chunking (see optimize_document). temperature 0 and
 # reasoning off so the answer is the page only; num_ctx fits a 40k-char page and its rewrite
 optimizeLlm = ChatOllama(
+    async_client_kwargs=OLLAMA_ASYNC_CLIENT_KWARGS,
     base_url="http://localhost:11434",
     # model="gpt-oss",
     model="qwen3:8b",
@@ -89,15 +89,15 @@ class DuplicatePage(Exception):
         self.url = url
 
 
-def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None, knownUrls=frozenset()):
+async def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None, knownUrls=frozenset()):
     """
-    Download, clean, optionally rewrite with optimizeLlm, and split one page. Runs in a worker thread.
+    Download, clean, optionally rewrite with optimizeLlm, and split one page.
     Raises DuplicatePage, before the slow rewrite, when link redirects to one of knownUrls
     (urls without a trailing slash).
     """
     pageStart = time.perf_counter()
     # posthog.com serves each page as Markdown at <url>.md; pages without one fall back to the HTML
-    htmlData = clean_html_from_given_link(link, timeout=30, prefer_markdown=True)
+    htmlData = await clean_html_from_given_link(link, timeout=30, prefer_markdown=True)
     # The HTML fallback returns the url after redirects (e.g. /docs/self-host/deploy/troubleshooting
     # -> /docs/self-host), so a redirect shows up as a different url
     url = (htmlData["url"] or link).rstrip("/")
@@ -108,13 +108,20 @@ def fetchPage(link, chunkSize, chunkOverlap, optimizeLlm=None, knownUrls=frozens
     if optimizeLlm is not None:
         # Kept so main can show the first page before and after the rewrite
         htmlData["original_content"] = htmlData["content"]
-        htmlData["content"] = optimize_document(htmlData["content"], htmlData["title"], optimizeLlm)
-    # Strip inline Markdown (`code`, **bold**, \[ escapes, curly quotes) so stored text matches plain-text searches
-    htmlData["content"] = normalize_text(htmlData["content"])
-    chunks = split_text.split_text_into_chunks(htmlData["content"], chunk_size=chunkSize, chunk_overlap=chunkOverlap)
-    # Each chunk starts with "title > section > subsection" so it carries the context of the headings above it
-    chunks = split_text.add_heading_path_to_chunks(htmlData["content"], chunks, htmlData["title"])
+        htmlData["content"] = await optimize_document(htmlData["content"], htmlData["title"], optimizeLlm)
+    # CPU work, so it runs in a thread and the other pages' downloads keep going
+    htmlData["content"], chunks = await asyncio.to_thread(splitPage, htmlData["content"], htmlData["title"], chunkSize, chunkOverlap)
     return htmlData, chunks, time.perf_counter() - pageStart
+
+
+def splitPage(content, title, chunkSize, chunkOverlap):
+    """(content as plain text, its chunks), each chunk starting with its heading path."""
+    # Strip inline Markdown (`code`, **bold**, \[ escapes, curly quotes) so stored text matches plain-text searches
+    content = normalize_text(content)
+    chunks = split_text.split_text_into_chunks(content, chunk_size=chunkSize, chunk_overlap=chunkOverlap)
+    # Each chunk starts with "title > section > subsection" so it carries the context of the headings above it
+    chunks = split_text.add_heading_path_to_chunks(content, chunks, title)
+    return content, chunks
 
 
 def printOptimizedPage(htmlData):
@@ -128,17 +135,24 @@ def printOptimizedPage(htmlData):
     print(f"{line}\nAFTER ({len(optimized)} chars, after normalize_text)\n{line}\n{optimized}\n{line}")
 
 
-@lru_cache(maxsize=None)
-def indexLinks(indexUrl):
+# indexUrl -> its page urls. Only finished downloads are kept, so a failed one is tried again
+# by the next source, and the cache works across event loops. lru_cache can't be used:
+# it would hand out the same coroutine, which can be awaited only once
+_indexLinksCache: dict[str, tuple[str, ...]] = {}
+
+
+async def indexLinks(indexUrl):
     """
     Every page url in indexUrl (a sitemap, or an llms.txt when it ends in .txt).
     Cached, since several sources read the same sitemap and it has thousands of urls.
     """
-    getLinks = get_links_from_llms_txt if indexUrl.endswith(".txt") else get_links_from_sitemap
-    return tuple(getLinks(indexUrl, timeout=30))
+    if indexUrl not in _indexLinksCache:
+        getLinks = get_links_from_llms_txt if indexUrl.endswith(".txt") else get_links_from_sitemap
+        _indexLinksCache[indexUrl] = tuple(await getLinks(indexUrl, timeout=30))
+    return _indexLinksCache[indexUrl]
 
 
-def collectLinks(sources):
+async def collectLinks(sources):
     """
     The page urls of every source (see SECTION_SOURCES), in order, without
     duplicates (a trailing slash doesn't count) or EXCLUDED_PATHS pages.
@@ -148,7 +162,7 @@ def collectLinks(sources):
     for source in sources:
         if isinstance(source, tuple):
             indexUrl, pathPrefix = source
-            sourceLinks = [link for link in indexLinks(indexUrl) if urlparse(link).path.startswith(pathPrefix)]
+            sourceLinks = [link for link in await indexLinks(indexUrl) if urlparse(link).path.startswith(pathPrefix)]
         else:
             sourceLinks = source
         for link in sourceLinks:
@@ -159,17 +173,17 @@ def collectLinks(sources):
     return links
 
 
-def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chunkOverlap=200, skipExisting=True, optimizeLlm=None):
+async def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chunkOverlap=200, skipExisting=True, optimizeLlm=None):
     """
     Ingest every page of sources (see SECTION_SOURCES) into store, Chroma or
     Postgres (see create_vector_store).
     Every chunk is tagged with section ("docs" or "handbook") in its metadata.
 
-    Pages are downloaded, cleaned and split in maxWorkers threads at once, since
+    Up to maxWorkers pages are downloaded, cleaned and split at once, since
     that part is mostly waiting on the network. Inserting (embedding + writing to
-    the vector db) happens on this thread, one page at a time, as each page
-    finishes: the embedding model gains nothing from parallel calls, and the
-    local Chroma db is safest with a single writer.
+    the vector db) happens one page at a time, as each page finishes, in a thread
+    so the downloads keep going: the embedding model gains nothing from parallel
+    calls, and the local Chroma db is safest with a single writer.
 
     Every page is tried even if some fail; the failures are listed at the end
     and returned as [(link, error message)].
@@ -183,7 +197,7 @@ def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chu
     """
     # Without the link list there is nothing to loop over, so this stops the run
     try:
-        links = collectLinks(sources)
+        links = await collectLinks(sources)
         allLinks = list(links)
         # reset_collection, not delete_collection: delete leaves the db without a
         # collection and every add_texts after it fails
@@ -191,14 +205,14 @@ def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chu
     except Exception as e:
         print(f"Error collecting {section} links: {type(e).__name__}: {e}")
         return [(section, f"{type(e).__name__}: {e}")]
-    print(f"Found {len(links)} {section} links, fetching with {maxWorkers} threads")
+    print(f"Found {len(links)} {section} links, fetching {maxWorkers} at a time")
 
     storedUrls = set()
     if skipExisting:
         # A page's chunks are added in one add_texts call, so a stored source means the whole page is in.
         # "link" is the url the page was listed under, which differs from "source" after a redirect;
         # chunks stored before "link" was added only have "source"
-        storedUrls = store.stored_urls(section)
+        storedUrls = await asyncio.to_thread(store.stored_urls, section)
         linkCount = len(links)
         links = [link for link in links if link.rstrip("/") not in storedUrls]
         print(f"Skipped {linkCount - len(links)} pages already in the db, {len(links)} left to fetch")
@@ -210,40 +224,51 @@ def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chu
     failures = []
     duplicates = []
     runStart = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=maxWorkers) as executor:
-        futures = {executor.submit(fetchPage, link, chunkSize, chunkOverlap, optimizeLlm, knownUrls): link for link in links}
+    semaphore = asyncio.Semaphore(maxWorkers)
 
-        # Pages finish in any order, so index counts finished pages, not sitemap position
-        for index, future in enumerate(as_completed(futures), start=1):
-            link = futures[future]
-
-            # One bad page must not stop the run: record the error and move on
+    async def fetchLimited(link):
+        """(link, fetchPage's result or the exception it raised), at most maxWorkers at once."""
+        async with semaphore:
             try:
-                htmlData, chunks, fetchSeconds = future.result()
-                if index == 1 and "original_content" in htmlData:
-                    printOptimizedPage(htmlData)
-                insertStart = time.perf_counter()
-                # Every chunk of a page carries the page's url and title so answers can cite it,
-                # and the url it was listed under so the next run's skipExisting finds it after a redirect
-                metadata = {"source": htmlData["url"] or link, "link": link, "title": htmlData["title"], "section": section}
-                store.insert_chunks(chunks, metadata)
-            except DuplicatePage as e:
-                duplicates.append((link, e.url))
-                print(f"[{index}/{len(links)}] SKIPPED {link}\n    redirects to {e.url}, which is ingested on its own")
-                continue
+                return link, await fetchPage(link, chunkSize, chunkOverlap, optimizeLlm, knownUrls)
             except Exception as e:
-                error = f"{type(e).__name__}: {e}"
-                failures.append((link, error))
-                print(f"[{index}/{len(links)}] FAILED {link}\n    {error}")
-                continue
+                return link, e
 
-            totalChunks += len(chunks)
-            print(
-                f"[{index}/{len(links)}] {link}\n"
-                f"    {len(htmlData['content'])} chars, title: {htmlData['title']!r}, "
-                f"fetched in {fetchSeconds:.1f}s, stored {len(chunks)} chunks "
-                f"in {time.perf_counter() - insertStart:.1f}s (total {totalChunks})"
-            )
+    tasks = [asyncio.create_task(fetchLimited(link)) for link in links]
+
+    # Pages finish in any order, so index counts finished pages, not sitemap position
+    for index, done in enumerate(asyncio.as_completed(tasks), start=1):
+        link, fetched = await done
+
+        # One bad page must not stop the run: record the error and move on
+        try:
+            if isinstance(fetched, Exception):
+                raise fetched
+            htmlData, chunks, fetchSeconds = fetched
+            if index == 1 and "original_content" in htmlData:
+                printOptimizedPage(htmlData)
+            insertStart = time.perf_counter()
+            # Every chunk of a page carries the page's url and title so answers can cite it,
+            # and the url it was listed under so the next run's skipExisting finds it after a redirect
+            metadata = {"source": htmlData["url"] or link, "link": link, "title": htmlData["title"], "section": section}
+            await asyncio.to_thread(store.insert_chunks, chunks, metadata)
+        except DuplicatePage as e:
+            duplicates.append((link, e.url))
+            print(f"[{index}/{len(links)}] SKIPPED {link}\n    redirects to {e.url}, which is ingested on its own")
+            continue
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"
+            failures.append((link, error))
+            print(f"[{index}/{len(links)}] FAILED {link}\n    {error}")
+            continue
+
+        totalChunks += len(chunks)
+        print(
+            f"[{index}/{len(links)}] {link}\n"
+            f"    {len(htmlData['content'])} chars, title: {htmlData['title']!r}, "
+            f"fetched in {fetchSeconds:.1f}s, stored {len(chunks)} chunks "
+            f"in {time.perf_counter() - insertStart:.1f}s (total {totalChunks})"
+        )
 
     print(
         f"Done: {len(links) - len(failures) - len(duplicates)}/{len(links)} pages, "
@@ -259,10 +284,15 @@ def main(sources, section, store: VectorStore, maxWorkers=8, chunkSize=1000, chu
     return failures
 
 
+async def ingestAll(store: VectorStore):
+    """Every section of SECTION_SOURCES, one after the other."""
+    for section, sources in SECTION_SOURCES.items():
+        await main(sources, section, store, maxWorkers=4, optimizeLlm=optimizeLlm)
+
+
 if __name__ == "__main__":
     # Chroma or Postgres, from VECTOR_STORE in .env
     store = create_vector_store(embedding)
-    for section, sources in SECTION_SOURCES.items():
-        main(sources, section, store, maxWorkers=4, optimizeLlm=optimizeLlm)
+    asyncio.run(ingestAll(store))
 
 # print(clean_html_from_given_link("https://posthog.com/handbook", timeout=30))
