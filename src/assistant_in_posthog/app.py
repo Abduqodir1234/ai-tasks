@@ -57,6 +57,8 @@ auth = authFromEnv()
 
 gr.ChatInterface(
     fn=chat,
+    # Gradio 5 defaults to [user, bot] pairs; gradioToChatHistory reads {role, content} messages
+    type="messages",
     title="PostHog Assistant",
     description="Ask about PostHog docs and handbook. Answers come from the ingested pages.",
     examples=[
