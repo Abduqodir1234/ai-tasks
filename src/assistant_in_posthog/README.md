@@ -1,6 +1,6 @@
 # PostHog Assistant
 
-A local chat assistant that answers questions about PostHog from its [docs](https://posthog.com/docs) and [company handbook](https://posthog.com/handbook). Pages are scraped into a Chroma vector database, and a tool-calling LLM searches it before every answer and cites the pages it used. Everything runs locally on Ollama and Hugging Face models.
+A local chat assistant that answers questions about PostHog from its [docs](https://posthog.com/docs) and [company handbook](https://posthog.com/handbook). Pages are scraped into a Chroma vector database, and a tool-calling LLM searches it before every answer and cites the pages it used. Everything runs locally on Ollama and Hugging Face models. A voice chat (English) talks to the same assistant: you speak, it answers out loud.
 
 ## How it works
 
@@ -28,6 +28,10 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 | `BAAI/bge-reranker-v2-m3` (Hugging Face) | `llm_as_controller.py`, `llm.py` | Reranking retrieved chunks |
 | `Qwen/Qwen3-Embedding-0.6B` (Hugging Face) | ingest and search | Embeddings; searches use its `query` prompt |
 | `qwen3:8b` (Ollama) | `ingest.py`, `evaluation/evaluator.py` | Rewriting pages before chunking; LLM judge |
+| `qwen3:1.7b` (Ollama) | `voice/utils/fix_transcript.py` | Voice chat: fixing speech-to-text mistakes before the question goes to the agent |
+| Moonshine `BASE` (moonshine-voice) | `voice/stt.py` | Voice chat: speech to text, on the CPU |
+| Kokoro (fastrtc) | `voice/tts.py` | Voice chat: text to speech, voice `af_heart`, on the CPU |
+| Silero VAD (fastrtc) | `voice_app.py` | Voice chat: detecting when the user stops talking |
 
 `llm.py` is the older pipeline without tool calling (`qwen3:8b` answers, `qwen3:1.7b` rewrites). The Gradio app uses `llm_as_controller.py`.
 
@@ -36,6 +40,7 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 ```
 assistant_in_posthog/
 ├── app.py                    # Gradio chat UI
+├── voice_app.py              # Voice chat UI: FastRTC handler, filler lines, interruptions
 ├── assistant_runtime.py      # Runs llm_as_controller locally or on Modal (LLM_RUNTIME)
 ├── llm_as_controller.py      # Tool-calling agent (used by app.py and the evaluator)
 ├── llm.py                    # Older fixed pipeline: retrieve → rerank → answer
@@ -49,6 +54,14 @@ assistant_in_posthog/
 │   └── assistant_constant.py # Model names and all prompts
 ├── tools/
 │   └── retrieve_from_rag.py  # Similarity search on the db
+├── voice/
+│   ├── stt.py                # Speech to text (Moonshine)
+│   ├── tts.py                # Text to speech (Kokoro)
+│   ├── get_graph.py          # The voice turn as a LangGraph
+│   ├── graph.py              # answer() and drop_last_turn(): what voice_app.py calls
+│   └── utils/
+│       ├── fix_transcript.py # Fix speech-to-text mistakes with a small LLM
+│       └── clean_res.py      # Turn a markdown answer into text that TTS can read
 ├── utils/
 │   ├── llm_utils.py          # Rerank, prompt rewrite, page optimizing
 │   ├── split_text.py         # Chunking and page titles on chunks
@@ -125,19 +138,37 @@ uv run python vector_db_ui.py
 uv run python voice_app.py
 ```
 
-Opens a voice chat in your browser: talk, pause, and the assistant answers out loud. The page shows a transcript of both sides, with the answer's links.
+Opens a voice chat in your browser: talk, pause, and the assistant answers out loud. The page shows a transcript of both sides, with the answer's links. It also needs `qwen3:1.7b` in Ollama (`ollama pull qwen3:1.7b`).
 
 ```
-mic → FastRTC (WebRTC, pause detection) → Moonshine (speech to text) → voice/graph.py → Kokoro (text to speech) → speaker
+mic → FastRTC (WebRTC, pause detection) → Moonshine (speech to text) → LangGraph → Kokoro (text to speech) → speaker
 ```
 
-- `voice_app.py`: the FastRTC handler. It plays a filler line while the answer is written, waits at most 60s for it, and speaks an apology when it fails.
-- `voice/stt.py`, `voice/tts.py`: Moonshine and Kokoro, both on the CPU. Their models download on the first run.
-- `voice/graph.py`: answers one turn and keeps each session's history. It calls the same `main` as the text chat, so `LLM_RUNTIME` applies here too.
+The LangGraph in `voice/get_graph.py` runs once per turn:
 
-Talking over the assistant stops its audio once you pause. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
+```
+START → fix_transcript → main → cleanup_text → save_turn → END
+```
 
-Settings in `.env`, all optional: `STT_MODEL_ARCH` (a Moonshine `ModelArch` name, default `BASE`), `TTS_VOICE` (a Kokoro voice, default `af_heart`).
+- `fix_transcript`: a small Ollama model fixes speech-to-text mistakes, such as "post hog" → "PostHog" or "next JS" → "Next.js", and drops filler words. If it fails, the transcript is used as it is.
+- `main`: the same `assistant_runtime.main` as the text chat, so `LLM_RUNTIME` applies here too.
+- `cleanup_text`: turns the markdown answer into text to speak. Code blocks become "The code is shown on screen", links become "the link on screen", and tables are read row by row. The full answer is shown in the transcript.
+- `save_turn`: adds the question and answer to the session's history. Each browser connection is one `thread_id` in an `InMemorySaver`. The history is written only in this last node, so an interrupted turn is never saved.
+
+`voice_app.py` plays a filler line ("One moment, let me check the docs.") while the answer is written, and another every 8s. It waits at most 60s for the answer, and speaks an apology when it fails or times out. Talking over the assistant stops its audio once you pause. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
+
+Pause detection checks 3s of audio at a time (`AlgoOptions` in `voice_app.py`): a chunk with over 2s of speech starts a turn, and a later chunk with under 1s of speech ends it. So anything under about 2s of speech gets no answer, and a reply can start up to about 3s after you stop talking.
+
+Settings in `.env`, all optional:
+
+```
+STT_MODEL_ARCH=BASE              # a Moonshine ModelArch name: TINY, BASE, or a *_STREAMING one
+TTS_VOICE=af_heart               # a Kokoro voice
+FIX_TRANSCRIPT_MODEL=qwen3:1.7b  # the Ollama model for fix_transcript; qwen3:8b fixes more, in about 1s
+OLLAMA_URL=http://localhost:11434
+```
+
+Models download on the first run: Moonshine and the Kokoro ONNX files from Hugging Face. Kokoro's first load can take about 2 minutes.
 
 Limits of v1: English only; one user at a time; localhost only (WebRTC from another machine needs HTTPS and a TURN server); history is lost when the page reloads.
 

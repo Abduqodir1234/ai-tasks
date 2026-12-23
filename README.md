@@ -1,6 +1,6 @@
 # AI Tasks
 
-Small Python experiments with LLMs: calling OpenAI, Gemini, Claude and local Ollama models, scraping websites with Playwright, a multi-agent conversation, Gradio chat apps with tool calling, a Python → C++ converter, a RAG assistant over the PostHog docs, and an Uzbek fine-tune of the Orpheus TTS model.
+Small Python experiments with LLMs: calling OpenAI, Gemini, Claude and local Ollama models, scraping websites with Playwright, a multi-agent conversation, Gradio chat apps with tool calling, a Python → C++ converter, a RAG assistant over the PostHog docs with a real-time voice chat, and an Uzbek fine-tune of the Orpheus TTS model.
 
 ## Project structure
 
@@ -13,7 +13,7 @@ Each project folder has its own README with setup and run details.
 │   ├── 02_multi_agent_chat/    # 3 LLM "family members" plan a trip, a judge LLM validates replies
 │   ├── 03_chat_using_gradio/   # Gradio apps: plain chat, brochure writer, shop and airline assistants
 │   ├── code_converter/         # Convert Python to C++ with an LLM, run both and compare
-│   ├── assistant_in_posthog/   # RAG assistant over the PostHog docs and handbook, with an eval harness
+│   ├── assistant_in_posthog/   # RAG assistant over the PostHog docs and handbook, with an eval harness and a voice chat
 │   ├── fine-tuning/            # Orpheus 3B TTS fine-tuned for Uzbek: dataset, LoRA training, evaluation
 │   └── vector_db/              # Chroma db written by assistant_in_posthog/ingest.py (not committed)
 ├── .env.example
@@ -100,6 +100,7 @@ uv run src/code_converter/main.py
 
 # PostHog assistant (see its README for ingest and eval)
 uv run src/assistant_in_posthog/app.py
+uv run src/assistant_in_posthog/voice_app.py   # voice chat
 
 # Orpheus TTS fine-tuning (see its README for the dataset and training)
 uv run modal run --detach src/fine-tuning/modal_finetune.py
