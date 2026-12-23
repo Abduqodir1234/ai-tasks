@@ -119,6 +119,28 @@ To look inside the db:
 uv run python vector_db_ui.py
 ```
 
+### Voice chat
+
+```bash
+uv run python voice_app.py
+```
+
+Opens a voice chat in your browser: talk, pause, and the assistant answers out loud. The page shows a transcript of both sides, with the answer's links.
+
+```
+mic → FastRTC (WebRTC, pause detection) → Moonshine (speech to text) → voice/graph.py → Kokoro (text to speech) → speaker
+```
+
+- `voice_app.py`: the FastRTC handler. It plays a filler line while the answer is written, waits at most 60s for it, and speaks an apology when it fails.
+- `voice/stt.py`, `voice/tts.py`: Moonshine and Kokoro, both on the CPU. Their models download on the first run.
+- `voice/graph.py`: answers one turn and keeps each session's history. It calls the same `main` as the text chat, so `LLM_RUNTIME` applies here too.
+
+Talking over the assistant stops its audio once you pause. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
+
+Settings in `.env`, all optional: `STT_MODEL_ARCH` (a Moonshine `ModelArch` name, default `BASE`), `TTS_VOICE` (a Kokoro voice, default `af_heart`).
+
+Limits of v1: English only; one user at a time; localhost only (WebRTC from another machine needs HTTPS and a TURN server); history is lost when the page reloads.
+
 ## 3. Evaluate
 
 ```bash
