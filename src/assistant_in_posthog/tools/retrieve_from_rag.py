@@ -1,9 +1,11 @@
+import asyncio
+
 from langchain_core.documents import Document
 
 from vector_store import Section, VectorStore
 
 
-def fetch_related_context(
+async def fetch_related_context(
     store: VectorStore,
     query: str,
     top_k: int = 5,
@@ -21,4 +23,5 @@ def fetch_related_context(
     Returns:
         list[Document]: The closest chunks. Each one's metadata has the "source" url and "title" of its page.
     """
-    return store.search(query, top_k=top_k, section=section)
+    # store.search is sync (embedding + a db query), so it runs in a thread to keep the event loop free
+    return await asyncio.to_thread(store.search, query, top_k=top_k, section=section)

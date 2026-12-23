@@ -1,3 +1,4 @@
+import asyncio
 import os
 from typing import Any, Literal, TypedDict
 
@@ -10,13 +11,14 @@ from sentence_transformers import CrossEncoder
 from dtos.llm_dto import GradioChatHistory
 from constants.assistant_constant import EMBEDDING_MODEL_NAME, RERANK_MODEL_NAME, RELEVANT_CONTEXT_COUNT, SYSTEM_PROMPT, RELEVANT_DOCS_COUNT
 from vector_store import create_vector_store
-from utils.llm_utils import combined_question, rerank_context, improve_current_prompt
+from utils.llm_utils import OLLAMA_ASYNC_CLIENT_KWARGS, combined_question, rerank_context, improve_current_prompt
 from langchain_core.messages import SystemMessage, HumanMessage, convert_to_messages
 
 load_dotenv(override=True)
 
 
 llm = ChatOllama(
+    async_client_kwargs=OLLAMA_ASYNC_CLIENT_KWARGS,
     base_url="http://localhost:11434", 
     model="qwen3:8b", 
     verbose=True, 
@@ -24,6 +26,7 @@ llm = ChatOllama(
 )
 
 rewritePromptLlm = ChatOllama(
+    async_client_kwargs=OLLAMA_ASYNC_CLIENT_KWARGS,
     base_url="http://localhost:11434",
     model="qwen3:1.7b",
     temperature=0,
@@ -53,26 +56,29 @@ vectorStore = create_vector_store(embedding)
 #         print(f"  vector: {len(vector)} dims, first 5: {[round(float(x), 4) for x in vector[:5]]}")
 
 
-def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str | dict[Any, Any]]:
+async def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list[str | dict[Any, Any]]:
     """
     Generate a response to a prompt using the LLM and the vector database.
     """
     # inspectVectorDb()
-    improvedPrompt = improve_current_prompt(prompt, history, rewritePromptLlm)
+    improvedPrompt = await improve_current_prompt(prompt, history, rewritePromptLlm)
     original_combined_prompt = combined_question(prompt, history)
     improved_combined_prompt = combined_question(improvedPrompt, history)
     print(f"Combined prompt: {original_combined_prompt}")
     # vectorStore.search, not a retriever: on Postgres it skips archived chunks
-    original_prompt_docs = vectorStore.search(original_combined_prompt, top_k=RELEVANT_DOCS_COUNT)
-    improved_prompt_docs = vectorStore.search(improved_combined_prompt, top_k=RELEVANT_DOCS_COUNT)
+    # Both searches run at once; vectorStore.search is sync, so each runs in a thread
+    original_prompt_docs, improved_prompt_docs = await asyncio.gather(
+        asyncio.to_thread(vectorStore.search, original_combined_prompt, top_k=RELEVANT_DOCS_COUNT),
+        asyncio.to_thread(vectorStore.search, improved_combined_prompt, top_k=RELEVANT_DOCS_COUNT),
+    )
 
     # Rank by the current question only; older questions would pull the order off-topic
-    docs = rerank_context(improvedPrompt, original_prompt_docs+improved_prompt_docs, reranker)[:RELEVANT_CONTEXT_COUNT]
+    docs = (await rerank_context(improvedPrompt, original_prompt_docs+improved_prompt_docs, reranker))[:RELEVANT_CONTEXT_COUNT]
     print(f"Kept top {len(docs)} documents after rerank")
     relevant_context = "\n\n".join([doc.page_content for doc in docs])
     messages = [SystemMessage(content = SYSTEM_PROMPT.format(context=relevant_context))]
     messages.extend(convert_to_messages(history))
     messages.append(HumanMessage(content=prompt))
-    llmRes = llm.invoke(messages)
+    llmRes = await llm.ainvoke(messages)
     return llmRes.content
 

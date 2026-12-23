@@ -16,12 +16,12 @@ Only question and reference_answer are required. Run from src/assistant_in_posth
 Or from code: evaluate([{"question": ..., "reference_answer": ...}, ...])
 """
 import argparse
+import asyncio
 import json
 import webbrowser
 import math
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from itertools import accumulate
 from pathlib import Path
@@ -34,6 +34,7 @@ from plotly.subplots import make_subplots
 from pydantic import BaseModel, Field
 
 from assistant_runtime import LOCAL, MODAL, answer_question, configured_runtime
+from utils.llm_utils import OLLAMA_ASYNC_CLIENT_KWARGS
 
 GREEN = "\033[92m"
 YELLOW = "\033[93m"
@@ -138,7 +139,8 @@ class Tester:
         self.workers = workers
         # temperature 0 so the same answer gets the same scores; reasoning off so <think> can't break the JSON
         self.judge = ChatOllama(
-            base_url="http://localhost:11434", model=judgeModel, temperature=0, reasoning=False, num_ctx=16384
+            base_url="http://localhost:11434", model=judgeModel, temperature=0, reasoning=False, num_ctx=16384,
+            async_client_kwargs=OLLAMA_ASYNC_CLIENT_KWARGS,
         ).with_structured_output(AnswerEval)
         self.results: list[dict] = []
 
@@ -150,20 +152,20 @@ class Tester:
             return "orange"
         return "red"
 
-    def judgeAnswer(self, test: TestQuestion, answer: str) -> AnswerEval:
+    async def judgeAnswer(self, test: TestQuestion, answer: str) -> AnswerEval:
         messages = [
             SystemMessage(content=JUDGE_SYSTEM_PROMPT),
             HumanMessage(content=JUDGE_USER_PROMPT.format(question=test.question, reference_answer=test.reference_answer, answer=answer)),
         ]
-        return AnswerEval.model_validate(self.judge.invoke(messages))
+        return AnswerEval.model_validate(await self.judge.ainvoke(messages))
 
-    def run_datapoint(self, index: int) -> dict:
+    async def run_datapoint(self, index: int) -> dict:
         """Ask the assistant one test question and score retrieval and answer. Errors are recorded, not raised."""
         test = self.tests[index]
         result = {"index": index, "question": test.question, "category": test.category, "source": test.source}
         start = time.perf_counter()
         try:
-            answer, docs = answer_question(test.question)
+            answer, docs = await answer_question(test.question)
             answer = answer if isinstance(answer, str) else str(answer)
             result["answer_seconds"] = time.perf_counter() - start
             result["answer"] = answer
@@ -183,7 +185,7 @@ class Tester:
             result["source_cited"] = len(cited) / len(expected) if expected else None
             result["sources_missed"] = [source for source in expected if source not in retrieved]
 
-            judged = self.judgeAnswer(test, answer)
+            judged = await self.judgeAnswer(test, answer)
             result.update({dimension: getattr(judged, dimension) for dimension in JUDGE_DIMENSIONS})
             result["feedback"] = judged.feedback
             result["score"] = sum(getattr(judged, dimension) for dimension in JUDGE_DIMENSIONS) / len(JUDGE_DIMENSIONS)
@@ -313,11 +315,20 @@ class Tester:
         )
         figure.write_html(path)
 
-    def run(self) -> dict:
-        with ThreadPoolExecutor(max_workers=self.workers) as executor:
-            for result in executor.map(self.run_datapoint, range(len(self.tests))):
-                self.results.append(result)
-                self.printResult(result)
+    async def run(self) -> dict:
+        # At most self.workers tests run at once
+        semaphore = asyncio.Semaphore(self.workers)
+
+        async def limited(index: int) -> dict:
+            async with semaphore:
+                return await self.run_datapoint(index)
+
+        tasks = [asyncio.create_task(limited(index)) for index in range(len(self.tests))]
+        # Awaited in test order, so results are printed and saved in that order
+        for task in tasks:
+            result = await task
+            self.results.append(result)
+            self.printResult(result)
 
         summary = self.summary()
         self.printSummary(summary)
@@ -333,13 +344,13 @@ class Tester:
 
 def evaluate(tests: list[TestQuestion | dict], judgeModel: str = JUDGE_MODEL, workers: int = WORKERS) -> dict:
     """Run every test, print the results and save the report. Returns the summary."""
-    return Tester(tests, judgeModel, workers).run()
+    return asyncio.run(Tester(tests, judgeModel, workers).run())
 
 
 def evaluateOne(test: TestQuestion | dict, index: int = 0, judgeModel: str = JUDGE_MODEL) -> None:
     """Run one test and print everything: question, reference, answer, retrieved pages, scores and feedback."""
     tester = Tester([test], judgeModel)
-    result = tester.run_datapoint(0)
+    result = asyncio.run(tester.run_datapoint(0))
     line = "=" * 80
     test = tester.tests[0]
     print(f"{line}\nTest #{index} ({test.category}): {test.question}\nKeywords: {test.keywords}\nExpected pages: {', '.join(test.sources) or '-'}")

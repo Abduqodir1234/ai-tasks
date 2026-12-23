@@ -100,13 +100,14 @@ class PostHogAssistant:
         hf_volume.commit()
 
     # history: earlier turns as [{"role": "user" | "assistant", "content": "..."}]
+    # Async, since llm_as_controller is; callers can still use .remote, or .remote.aio to await
     @modal.method()
-    def main(self, prompt: str, history: list | None = None):
-        return self.controller.main(prompt, history or [])
+    async def main(self, prompt: str, history: list | None = None):
+        return await self.controller.main(prompt, history or [])
 
     @modal.method()
-    def answer_question(self, prompt: str, history: list | None = None):
-        return self.controller.answer_question(prompt, history or [])
+    async def answer_question(self, prompt: str, history: list | None = None):
+        return await self.controller.answer_question(prompt, history or [])
 
     @modal.exit()
     def stop(self):

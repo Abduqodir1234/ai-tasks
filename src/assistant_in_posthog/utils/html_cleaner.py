@@ -1,7 +1,8 @@
+import asyncio
 import re
 from html import unescape
-from urllib.error import HTTPError
 
+import httpx
 import trafilatura
 
 from .link_collector import fetch_html
@@ -84,15 +85,15 @@ def clean_markdown(markdown, url=None):
     }
 
 
-def fetch_markdown_from_given_link(url, timeout=30):
+async def fetch_markdown_from_given_link(url, timeout=30):
     """
     Download the Markdown version of the page at url (url + ".md") and return
     clean_markdown() of it, or None when the site has no Markdown version of it.
     """
     try:
-        markdown, _ = fetch_html(url.rstrip("/") + ".md", timeout)
-    except HTTPError as e:
-        if e.code == 404:
+        markdown, _ = await fetch_html(url.rstrip("/") + ".md", timeout)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
             return None
         raise
     # A site without .md pages may answer with its HTML page instead of a 404
@@ -101,15 +102,16 @@ def fetch_markdown_from_given_link(url, timeout=30):
     return clean_markdown(markdown, url)
 
 
-def clean_html_from_given_link(url, timeout=30, prefer_markdown=False):
+async def clean_html_from_given_link(url, timeout=30, prefer_markdown=False):
     """
     Download the page at url and return clean_html() of it.
     With prefer_markdown=True the page's Markdown version (url + ".md") is used
     instead when the site has one, and the HTML page is only the fallback.
     """
     if prefer_markdown:
-        page = fetch_markdown_from_given_link(url, timeout)
+        page = await fetch_markdown_from_given_link(url, timeout)
         if page is not None:
             return page
-    html, final_url = fetch_html(url, timeout)
-    return clean_html(html, final_url)
+    html, final_url = await fetch_html(url, timeout)
+    # trafilatura is CPU work, so it runs in a thread to keep the event loop free
+    return await asyncio.to_thread(clean_html, html, final_url)
