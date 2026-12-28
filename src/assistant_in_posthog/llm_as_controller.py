@@ -1,12 +1,14 @@
 import asyncio
 import os
-from typing import Any, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from dotenv import load_dotenv
 from dotenv.main import rewrite
 from langchain_community.tools import tool
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
+from langsmith import traceable
+from pydantic import Field
 import torch
 from sentence_transformers import CrossEncoder
 
@@ -30,7 +32,7 @@ llm = ChatOllama(
     # model="qwen3:8b", 
     verbose=True, 
     temperature=0.3, 
-    num_ctx=32768,
+    num_ctx=16384,
     reasoning="medium",
     top_p=0.9,
     top_k=40,
@@ -68,9 +70,24 @@ EMPTY_ANSWER_FALLBACK = "Sorry, I couldn't come up with an answer. Please try re
 # Ollama returns a 500 when gpt-oss writes tool-call JSON it can't parse
 MAX_INVOKE_ATTEMPTS = 3
 
-
-@tool("search_posthog", response_format="content_and_artifact", description="Search the PostHog docs (posthog.com/docs), pricing and plan pages, \"PostHog vs <tool>\" comparison pages, and the company handbook and team pages (posthog.com/handbook, posthog.com/teams) together: using the product (setup, features, SDKs, API, integrations, troubleshooting, pricing, billing) and how PostHog the company works (values, strategy, teams, people, internal engineering, sales, support, marketing, incident post-mortems). Pass search queries for the same need: on the first search, the user's question as written followed by queries worded like documentation text, not questions (keyword-style, a page or section title, a short passage as the page would state it); on later searches, only documentation-style queries for what is still missing. Also pass the user's question rewritten to stand on its own.")
-async def search_posthog(queries: list[str], question: str, top_k: int = 5) -> tuple[str, list[Document]]:
+@tool(
+    "search_posthog",
+    response_format="content_and_artifact",
+    description=(
+        "Search the PostHog docs, pricing and plan pages, \"PostHog vs <tool>\" "
+        "comparison pages, and the company handbook and team pages together. "
+        "Covers using the product (setup, features, SDKs, API, integrations, "
+        "troubleshooting, pricing, billing) and how PostHog the company works "
+        "(values, strategy, teams, people, internal engineering, sales, support, "
+        "marketing, incident post-mortems). Call it once per user message, with "
+        "every query that could help in that one call."
+    ),
+)
+async def search_posthog(
+    question: Annotated[str, Field(description="The user's question in English, rewritten to stand on its own. One string, even for several topics.")],
+    queries: Annotated[list[str], Field(min_length=3, description="Flat list of search queries, no maximum. First: the question in the user's words, in English. Rest: worded like documentation text (keywords, page titles, short passages), not questions.")],
+    top_k: Annotated[int, Field(ge=1, le=30, description="Number of results. Default 5; use 5 per topic if there are several.")] = 5,
+) -> tuple[str, list[Document]]:
     """
     Search docs and handbook with every query variant, drop chunks found by more than one
     variant, rerank the rest against question and return the top_k as text,
@@ -121,6 +138,7 @@ async def main(prompt: str, history: list[GradioChatHistory] = []) -> str | list
     return (await answer_question(prompt, history))[0]
 
 
+@traceable(name="answer_question")
 async def answer_question(prompt: str, history: list[GradioChatHistory] = []) -> tuple[str | list[str | dict[Any, Any]], list[Document]]:
     """
     Same as main, but also returns every chunk the searches handed to the LLM,
@@ -129,7 +147,8 @@ async def answer_question(prompt: str, history: list[GradioChatHistory] = []) ->
     retrievedDocs: list[Document] = []
     messages: list[BaseMessage] = [SystemMessage(content = TOOL_SYSTEM_PROMPT)]
     messages.extend(convert_to_messages(history))
-    rewrittenPrompt = await improve_current_prompt(prompt, history, rewritePromptLlm)
+    # rewrittenPrompt = await improve_current_prompt(prompt, history, rewritePromptLlm)
+    rewrittenPrompt = prompt
     messages.append(HumanMessage(content=rewrittenPrompt))
     llmRes = await invoke_with_retry(llm, messages)
     toolRounds = 0
