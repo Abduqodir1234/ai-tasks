@@ -31,7 +31,7 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 | `qwen3:1.7b` (Ollama) | `voice/utils/fix_transcript.py` | Voice chat: fixing speech-to-text mistakes before the question goes to the agent |
 | Moonshine `BASE` (moonshine-voice) | `voice/stt.py` | Voice chat: speech to text, on the CPU |
 | Kokoro (fastrtc) | `voice/tts.py` | Voice chat: text to speech, voice `af_heart`, on the CPU |
-| Silero VAD (fastrtc) | `voice_app.py` | Voice chat: detecting when the user stops talking |
+| Silero VAD (fastrtc) | `voice/handler.py` | Voice chat: detecting when the user stops talking |
 
 `llm.py` is the older pipeline without tool calling (`qwen3:8b` answers, `qwen3:1.7b` rewrites). The Gradio app uses `llm_as_controller.py`.
 
@@ -39,8 +39,7 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 
 ```
 assistant_in_posthog/
-├── app.py                    # Gradio chat UI
-├── voice_app.py              # Voice chat UI: FastRTC handler, filler lines, interruptions
+├── app.py                    # Gradio page: text chat, and voice mode switched on at the bottom
 ├── assistant_runtime.py      # Runs llm_as_controller locally or on Modal (LLM_RUNTIME)
 ├── llm_as_controller.py      # Tool-calling agent (used by app.py and the evaluator)
 ├── llm.py                    # Older fixed pipeline: retrieve → rerank → answer
@@ -58,7 +57,7 @@ assistant_in_posthog/
 │   ├── stt.py                # Speech to text (Moonshine)
 │   ├── tts.py                # Text to speech (Kokoro)
 │   ├── get_graph.py          # The voice turn as a LangGraph
-│   ├── graph.py              # answer() and drop_last_turn(): what voice_app.py calls
+│   ├── graph.py              # answer() and drop_last_turn(): what voice/handler.py calls
 │   └── utils/
 │       ├── fix_transcript.py # Fix speech-to-text mistakes with a small LLM
 │       └── clean_res.py      # Turn a markdown answer into text that TTS can read
@@ -134,11 +133,7 @@ uv run python vector_db_ui.py
 
 ### Voice chat
 
-```bash
-uv run python voice_app.py
-```
-
-Opens a voice chat in your browser: talk, pause, and the assistant answers out loud. The page shows a transcript of both sides, with the answer's links. It also needs `qwen3:1.7b` in Ollama (`ollama pull qwen3:1.7b`).
+Switch on **Voice mode** at the bottom of the chat page (`uv run python app.py`): talk, pause, and the assistant answers out loud. The voice chat has its own history, separate from the text chat's. It works on localhost only: WebRTC over the public share link would need HTTPS and a TURN server. The page shows a transcript of both sides, with the answer's links. It also needs `qwen3:1.7b` in Ollama (`ollama pull qwen3:1.7b`).
 
 ```
 mic → FastRTC (WebRTC, pause detection) → Moonshine (speech to text) → LangGraph → Kokoro (text to speech) → speaker
@@ -155,9 +150,9 @@ START → fix_transcript → main → cleanup_text → save_turn → END
 - `cleanup_text`: turns the markdown answer into text to speak. Code blocks become "The code is shown on screen", links become "the link on screen", and tables are read row by row. The full answer is shown in the transcript.
 - `save_turn`: adds the question and answer to the session's history. Each browser connection is one `thread_id` in an `InMemorySaver`. The history is written only in this last node, so an interrupted turn is never saved.
 
-`voice_app.py` plays a filler line ("One moment, let me check the docs.") while the answer is written, and another every 8s. It waits at most 60s for the answer, and speaks an apology when it fails or times out. Talking over the assistant stops its audio once you pause. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
+`voice/handler.py` plays a filler line ("One moment, let me check the docs.") while the answer is written, and another every 8s. It waits at most 60s for the answer, and speaks an apology when it fails or times out. Talking over the assistant stops its audio as soon as you start talking. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
 
-Pause detection checks 3s of audio at a time (`AlgoOptions` in `voice_app.py`): a chunk with over 2s of speech starts a turn, and a later chunk with under 1s of speech ends it. So anything under about 2s of speech gets no answer, and a reply can start up to about 3s after you stop talking.
+Pause detection checks 3s of audio at a time (`AlgoOptions` in `voice/handler.py`): a chunk with over 2s of speech starts a turn, and a later chunk with under 1s of speech ends it. So anything under about 2s of speech gets no answer, and a reply can start up to about 3s after you stop talking.
 
 Settings in `.env`, all optional:
 

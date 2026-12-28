@@ -1,5 +1,5 @@
 """
-The LangGraph part of the voice app: the user's to write. voice_app.py calls only
+The LangGraph part of the voice app: the user's to write. voice/handler.py calls only
 answer() and drop_last_turn(), so keep those signatures.
 
 The graph itself is in voice/get_graph.py.
