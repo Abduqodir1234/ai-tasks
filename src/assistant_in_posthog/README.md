@@ -47,7 +47,7 @@ assistant_in_posthog/
 ├── ingest.py                 # Scrape docs + handbook into the vector db
 ├── vector_db_ui.py           # Gradio UI to inspect the db: stats and a t-SNE plot of the vectors
 ├── modal_deploy/
-│   └── app.py                # llm_as_controller as a Modal class, with Ollama on a T4
+│   └── app.py                # llm_as_controller as a Modal class, with Ollama on an A10
 ├── vector_store/             # Chroma or Postgres behind one interface (VECTOR_STORE)
 ├── postgres_migration/       # Alembic schema and the Chroma → Postgres copy
 ├── constants/
@@ -204,7 +204,7 @@ The evaluator imports `llm_as_controller` once per run, so code and prompt chang
 `modal_deploy/app.py` runs `llm_as_controller` unchanged inside a Modal class (`PostHogAssistant`), with methods `main` and `answer_question`. Only `llm_as_controller.py` and the packages it imports are shipped; `.env` files never are.
 
 - Ollama runs in the container, since `llm_as_controller` calls it at `localhost:11434`. `gpt-oss` and the Hugging Face models are cached in Modal volumes, so only the first start downloads them.
-- GPU: `T4` (16 GB). `gpt-oss` 20b with a 32k context, the embedding model and the reranker don't all fit, so Ollama runs some layers on the CPU: answers take ~40-50 s.
+- GPU: `A10` (24 GB). `gpt-oss` 20b with a 32k context, the embedding model and the reranker fit on the GPU. On a `T4` (16 GB) Ollama ran some layers on the CPU and answers took ~40-50 s.
 - The vector store is Postgres (`VECTOR_STORE=postgres` is set in the image): the local Chroma db isn't shipped. The Postgres server must be reachable from Modal, so not `localhost`.
 
 ```bash
