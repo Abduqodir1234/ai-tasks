@@ -2,7 +2,7 @@
 The voice mode of app.py: one turn of voice chat, run by FastRTC.
 
 Browser <-> WebRTC <-> FastRTC: ReplyOnPause waits for the user to stop talking,
-then respond() transcribes the turn (Moonshine), gets the answer from voice/graph.py,
+then respond() transcribes the turn (TinyASR), gets the answer from voice/graph.py,
 and speaks it (Kokoro). A filler line plays while the answer is being written.
 
 Import after load_dotenv: assistant_runtime reads LLM_RUNTIME, and voice reads its settings.

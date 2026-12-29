@@ -29,7 +29,7 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 | `Qwen/Qwen3-Embedding-0.6B` (Hugging Face) | ingest and search | Embeddings; searches use its `query` prompt |
 | `qwen3:8b` (Ollama) | `ingest.py`, `evaluation/evaluator.py` | Rewriting pages before chunking; LLM judge |
 | `qwen3:1.7b` (Ollama) | `voice/utils/fix_transcript.py` | Voice chat: fixing speech-to-text mistakes before the question goes to the agent |
-| Moonshine `BASE` (moonshine-voice) | `voice/stt.py` | Voice chat: speech to text, on the CPU |
+| TinyASR `en-ru-uk` (tinyasr) | `voice/stt.py` | Voice chat: speech to text, on the CPU |
 | Kokoro (fastrtc) | `voice/tts.py` | Voice chat: text to speech, voice `af_heart`, on the CPU |
 | Silero VAD (fastrtc) | `voice/handler.py` | Voice chat: detecting when the user stops talking |
 
@@ -54,7 +54,7 @@ assistant_in_posthog/
 ├── tools/
 │   └── retrieve_from_rag.py  # Similarity search on the db
 ├── voice/
-│   ├── stt.py                # Speech to text (Moonshine)
+│   ├── stt.py                # Speech to text (TinyASR)
 │   ├── tts.py                # Text to speech (Kokoro)
 │   ├── get_graph.py          # The voice turn as a LangGraph
 │   ├── graph.py              # answer() and drop_last_turn(): what voice/handler.py calls
@@ -136,7 +136,7 @@ uv run python vector_db_ui.py
 Switch on **Voice mode** at the bottom of the chat page (`uv run python app.py`): talk, pause, and the assistant answers out loud. The voice chat has its own history, separate from the text chat's. It works on localhost only: WebRTC over the public share link would need HTTPS and a TURN server. The page shows a transcript of both sides, with the answer's links. It also needs `qwen3:1.7b` in Ollama (`ollama pull qwen3:1.7b`).
 
 ```
-mic → FastRTC (WebRTC, pause detection) → Moonshine (speech to text) → LangGraph → Kokoro (text to speech) → speaker
+mic → FastRTC (WebRTC, pause detection) → TinyASR (speech to text) → LangGraph → Kokoro (text to speech) → speaker
 ```
 
 The LangGraph in `voice/get_graph.py` runs once per turn:
@@ -157,13 +157,14 @@ Pause detection checks 3s of audio at a time (`AlgoOptions` in `voice/handler.py
 Settings in `.env`, all optional:
 
 ```
-STT_MODEL_ARCH=BASE              # a Moonshine ModelArch name: TINY, BASE, or a *_STREAMING one
+STT_MODEL=en-ru-uk               # a tinyasr model ID with English: en-ru-uk, en-es-it-pt, en-fa or en-km
+STT_THREADS=4                    # CPU threads for speech to text
 TTS_VOICE=af_heart               # a Kokoro voice
 FIX_TRANSCRIPT_MODEL=qwen3:1.7b  # the Ollama model for fix_transcript; qwen3:8b fixes more, in about 1s
 OLLAMA_URL=http://localhost:11434
 ```
 
-Models download on the first run: Moonshine and the Kokoro ONNX files from Hugging Face. Kokoro's first load can take about 2 minutes.
+Models download on the first run: the TinyASR recognizer and its VAD (about 35 MB, from GitHub, checked by SHA-256) and the Kokoro ONNX files from Hugging Face. Kokoro's first load can take about 2 minutes.
 
 Limits of v1: English only; one user at a time; localhost only (WebRTC from another machine needs HTTPS and a TURN server); history is lost when the page reloads.
 
