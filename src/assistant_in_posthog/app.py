@@ -1,12 +1,20 @@
+"""
+The PostHog assistant's page: a text chat, and a voice mode switched on at the bottom.
+
+Run from src/assistant_in_posthog:  uv run app.py
+"""
 import os
 
 import gradio as gr
 from dotenv import load_dotenv
-
-from dtos.llm_dto import GradioChatHistory
-from assistant_runtime import main
+from fastrtc import WebRTC
 
 load_dotenv(override=True)
+
+# Imported after load_dotenv: assistant_runtime reads LLM_RUNTIME, voice reads its settings
+from assistant_runtime import main
+from dtos.llm_dto import GradioChatHistory
+from voice import handler as voice
 
 
 def gradioToChatHistory(gradioHistory: list[dict]) -> list[GradioChatHistory]:
@@ -55,16 +63,49 @@ def authFromEnv() -> list[tuple[str, str]] | None:
 auth = authFromEnv()
 
 
-gr.ChatInterface(
-    fn=chat,
-    # Gradio 5 defaults to [user, bot] pairs; gradioToChatHistory reads {role, content} messages
-    type="messages",
-    title="PostHog Assistant",
-    description="Ask about PostHog docs and handbook. Answers come from the ingested pages.",
-    examples=[
-        "How do I set up feature flags in a Next.js app?",
-        "What is the difference between product analytics and web analytics?",
-        "Why does PostHog exist? What is its mission?",
-    ],
-    # A public share link is only made when logins are set, so the chat is never open to anyone
-).launch(inbrowser=True, share=auth is not None, auth=auth)
+def showMode(voiceMode: bool):
+    """Show the text chat or the voice chat, whichever the switch picks."""
+    return gr.Column(visible=not voiceMode), gr.Column(visible=voiceMode)
+
+
+with gr.Blocks(title="PostHog Assistant") as demo:
+    with gr.Column() as textPanel:
+        gr.ChatInterface(
+            fn=chat,
+            # Gradio 5 defaults to [user, bot] pairs; gradioToChatHistory reads {role, content} messages
+            type="messages",
+            title="PostHog Assistant",
+            description="Ask about PostHog docs and handbook. Answers come from the ingested pages.",
+            examples=[
+                "How do I set up feature flags in a Next.js app?",
+                "What is the difference between product analytics and web analytics?",
+                "Why does PostHog exist? What is its mission?",
+            ],
+        )
+
+    # The voice chat keeps its own history (voice/graph.py), separate from the text chat's
+    with gr.Column(visible=False) as voicePanel:
+        gr.Markdown("## PostHog Voice Assistant\nTalk, pause, and the assistant answers out loud.")
+        transcript = gr.Chatbot(type="messages", label="Transcript", height=400)
+        # full_screen=False: the default fills the whole page with its wave and squeezes the mic
+        # button against what's below it. This is the layout FastRTC's own UI uses with a chatbot
+        voiceStream = WebRTC(
+            label="Voice",
+            mode="send-receive",
+            modality="audio",
+            full_screen=False,
+            button_labels={"start": "Start talking", "stop": "Stop", "waiting": "Connecting..."},
+        )
+    voiceStream.stream(fn=voice.make_handler(), inputs=[voiceStream], outputs=[voiceStream])
+    voiceStream.on_additional_outputs(lambda _old, new: new, inputs=[transcript], outputs=[transcript])
+
+    voiceMode = gr.Checkbox(label="Voice mode", value=False)
+    voiceMode.change(showMode, inputs=voiceMode, outputs=[textPanel, voicePanel])
+
+
+if __name__ == "__main__":
+    # Loads the speech models and the assistant before the page opens
+    voice.warmup()
+    # A public share link is only made when logins are set, so the chat is never open to anyone.
+    # Voice mode works on localhost only: WebRTC elsewhere needs HTTPS and a TURN server
+    demo.launch(inbrowser=True, share=auth is not None, auth=auth)

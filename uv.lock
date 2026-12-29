@@ -62,7 +62,6 @@ dependencies = [
     { name = "markdown-it-py" },
     { name = "mcp" },
     { name = "modal" },
-    { name = "moonshine-voice" },
     { name = "openai" },
     { name = "playwright" },
     { name = "plotly" },
@@ -73,6 +72,7 @@ dependencies = [
     { name = "sentence-transformers" },
     { name = "snac" },
     { name = "soundfile" },
+    { name = "tinyasr" },
     { name = "trafilatura" },
 ]
 
@@ -101,7 +101,6 @@ requires-dist = [
     { name = "markdown-it-py", specifier = ">=3.0.0" },
     { name = "mcp", specifier = ">=2.3.0" },
     { name = "modal", specifier = ">=1.7.0" },
-    { name = "moonshine-voice", specifier = ">=0.1.6" },
     { name = "openai", specifier = ">=2.54.0" },
     { name = "playwright", specifier = ">=1.64.0" },
     { name = "plotly", specifier = ">=7.1.0" },
@@ -112,6 +111,7 @@ requires-dist = [
     { name = "sentence-transformers", specifier = ">=6.2.0" },
     { name = "snac", specifier = ">=1.2.1" },
     { name = "soundfile", specifier = ">=0.14.0" },
+    { name = "tinyasr", specifier = ">=0.2.0" },
     { name = "trafilatura", specifier = ">=2.3.1" },
 ]
 
@@ -3383,27 +3383,6 @@ wheels = [
 ]
 
 [[package]]
-name = "moonshine-voice"
-version = "0.1.6"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "filelock" },
-    { name = "google-crc32c" },
-    { name = "numpy" },
-    { name = "platformdirs" },
-    { name = "requests" },
-    { name = "sounddevice" },
-    { name = "tqdm" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/25/ad/91ef5908f592faff47dd4e03073b3eb073ce88f984f6bc86031e02057a69/moonshine_voice-0.1.6-py3-none-macosx_15_0_arm64.whl", hash = "sha256:71f0fa9d0b01fa317f86a85e846e9faa247be985f92b50970817dd999e400ff4", size = 18670056, upload-time = "2026-11-06T04:57:00.332Z" },
-    { url = "https://files.pythonhosted.org/packages/3f/ad/f6cad5893e822303fed6c0931127274e7bfc19ebdad5aaa7af87888d242b/moonshine_voice-0.1.6-py3-none-manylinux_2_31_aarch64.whl", hash = "sha256:16589b0e86e4a66fbbb7bb1429deaa56a47f33fdc1cd0aef4b781ccbf49c95df", size = 18607530, upload-time = "2026-11-06T05:49:20.851Z" },
-    { url = "https://files.pythonhosted.org/packages/83/88/c2088ad66599aa81db816a4c0f1d25d00d40d1d9781c76a132990a86bedd/moonshine_voice-0.1.6-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:41bfd82ca61f1878e4681c25cf1a6c8f2692a14c2ca88a6840ffa00c452891fe", size = 18744603, upload-time = "2026-11-06T05:34:31.978Z" },
-    { url = "https://files.pythonhosted.org/packages/54/47/20993e0676642cf05273b6b2fed13076a5b4028156c938dd86136bb71797/moonshine_voice-0.1.6-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:04e438f393af3f963ac7988204f379d04a9c8949801595cab4bd68a7ceedf6c7", size = 20020861, upload-time = "2026-11-06T05:11:54.436Z" },
-    { url = "https://files.pythonhosted.org/packages/7f/07/aafde753e2819bc5dca333b45a90f3dad475a41da2c97ddd60ccc6e37479/moonshine_voice-0.1.6-py3-none-win_amd64.whl", hash = "sha256:29a54f9249d41735db62b1f97272905cf114554f293c166f0f4f81655a4a2cfc", size = 16616460, upload-time = "2026-11-06T07:20:05.965Z" },
-]
-
-[[package]]
 name = "mpmath"
 version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -5829,22 +5808,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sounddevice"
-version = "0.5.6"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "cffi" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/db/0c890e2d9aab9ba284021efc02e1d3aebfecab1b611762d7434602209bcf/sounddevice-0.5.6.tar.gz", hash = "sha256:8ec9fbfde2e32f020b167e348f3ab3bac6625a5f15af524d790108ac7147a410", size = 1120094, upload-time = "2026-08-17T07:55:05.048Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/1f/62eef605172bddc1017508469a12f75bc7c4194ece35c734f822795f53b1/sounddevice-0.5.6-py3-none-any.whl", hash = "sha256:de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0", size = 32793, upload-time = "2026-08-17T07:54:57.507Z" },
-    { url = "https://files.pythonhosted.org/packages/b6/84/85e719d49cf98b2f406d9ac9c338892286c4448eb42ef0b2625ccf159616/sounddevice-0.5.6-py3-none-macosx_10_6_x86_64.macosx_10_6_universal2.whl", hash = "sha256:e3aef00ad8b1d1740eb66d9a7671eab88a4d2b8fa4ab33498d742e63b65c309c", size = 1009647, upload-time = "2026-08-17T07:54:58.814Z" },
-    { url = "https://files.pythonhosted.org/packages/c5/6f/6292145099f72a153a710245f46ae43e5fb6c77bec1b6086cb76c12dc280/sounddevice-0.5.6-py3-none-win32.whl", hash = "sha256:b36b807eb02abd257198bf84b2af05e4fea199a9d2f0019014169c7136d45e9c", size = 1009627, upload-time = "2026-08-17T07:55:00.401Z" },
-    { url = "https://files.pythonhosted.org/packages/8d/3e/cbc593c31a5f0d817b3fe97e64aa8461bd0f55cb07b67ce1b776296ae336/sounddevice-0.5.6-py3-none-win_amd64.whl", hash = "sha256:7f4162f514f007b0bf25a3ccfed3f1705bc2ec311888a90232729eec4f57a4f4", size = 1009630, upload-time = "2026-08-17T07:55:02.088Z" },
-    { url = "https://files.pythonhosted.org/packages/60/a4/b0c21c9f215a6fd9606b8f8748c21212dc098e5d5a2d93068c50edcf19b4/sounddevice-0.5.6-py3-none-win_arm64.whl", hash = "sha256:c8ae19173e5f27f8c12d4b5eee2dbfe542cee125d591e663e0fb4dfb75246d45", size = 1009630, upload-time = "2026-08-17T07:55:03.689Z" },
-]
-
-[[package]]
 name = "soundfile"
 version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
@@ -6145,6 +6108,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/4e/f6/80760e98a08e6649d2d68afb6035af713121dfb615acce8c4f73810ec438/tiktoken-0.14.0-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:86f66c85e796f5d05d5c4a60ec1d40cbfebc47a32464053528c797163fa9ab89", size = 1251479, upload-time = "2026-08-17T19:49:36.419Z" },
     { url = "https://files.pythonhosted.org/packages/c5/84/50966fb6918a0fb9b32721277e5342bf729a2d74350074d662fbedf9772e/tiktoken-0.14.0-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:149d97453c4c98c04b081d64a85e635921269b532710d6faf81e9e82b790e7d3", size = 1316673, upload-time = "2026-08-17T19:49:37.756Z" },
     { url = "https://files.pythonhosted.org/packages/35/5e/9b01afd037bfa22a0033963fa091e0f75b6fb15cd85bffb42ff86e697323/tiktoken-0.14.0-cp315-cp315t-win_amd64.whl", hash = "sha256:561e7580f84a79859af1ef6f676968e9030fcc3fe195700b15235bca64f009c9", size = 987929, upload-time = "2026-08-17T19:49:38.947Z" },
+]
+
+[[package]]
+name = "tinyasr"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "av" },
+    { name = "platformdirs" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0c/3c/939efa7e4cf587a5eef10a0e2897907c5eafc38e66d9a550c62736a3d750/tinyasr-0.2.0.tar.gz", hash = "sha256:f39c8d30e19eb3864e2cee4b2c545d82adda86744664e5fcf7705c9694efaf35", size = 574547, upload-time = "2026-12-22T22:54:32.63Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/68/93/606e7509034beb51fd26ceddca22638bfb7f3354b6cbee25025340dd8b56/tinyasr-0.2.0-cp312-abi3-macosx_14_0_arm64.whl", hash = "sha256:2aa2d5c4d4db44a23b06d35908e73aa7b7bf082df4a62588bd72702f440908e3", size = 616046, upload-time = "2026-12-22T22:54:30.12Z" },
+    { url = "https://files.pythonhosted.org/packages/20/e3/e6d631e12889979a2b63b3bbdcde3b418c43cafcc12aa245dbd4d26e8310/tinyasr-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:f0b7bf42a086c3a5d5bd6f2aa55eabb16ce335faea4ce06a9b89802aa695eebd", size = 765139, upload-time = "2026-12-22T22:54:31.385Z" },
 ]
 
 [[package]]

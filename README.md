@@ -100,7 +100,7 @@ uv run src/code_converter/main.py
 
 # PostHog assistant (see its README for ingest and eval)
 uv run src/assistant_in_posthog/app.py
-uv run src/assistant_in_posthog/voice_app.py   # voice chat
+# voice chat: switch on Voice mode at the bottom of app.py's page
 
 # Orpheus TTS fine-tuning (see its README for the dataset and training)
 uv run modal run --detach src/fine-tuning/modal_finetune.py

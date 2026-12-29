@@ -29,9 +29,9 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 | `Qwen/Qwen3-Embedding-0.6B` (Hugging Face) | ingest and search | Embeddings; searches use its `query` prompt |
 | `qwen3:8b` (Ollama) | `ingest.py`, `evaluation/evaluator.py` | Rewriting pages before chunking; LLM judge |
 | `qwen3:1.7b` (Ollama) | `voice/utils/fix_transcript.py` | Voice chat: fixing speech-to-text mistakes before the question goes to the agent |
-| Moonshine `BASE` (moonshine-voice) | `voice/stt.py` | Voice chat: speech to text, on the CPU |
+| TinyASR `en-ru-uk` (tinyasr) | `voice/stt.py` | Voice chat: speech to text, on the CPU |
 | Kokoro (fastrtc) | `voice/tts.py` | Voice chat: text to speech, voice `af_heart`, on the CPU |
-| Silero VAD (fastrtc) | `voice_app.py` | Voice chat: detecting when the user stops talking |
+| Silero VAD (fastrtc) | `voice/handler.py` | Voice chat: detecting when the user stops talking |
 
 `llm.py` is the older pipeline without tool calling (`qwen3:8b` answers, `qwen3:1.7b` rewrites). The Gradio app uses `llm_as_controller.py`.
 
@@ -39,15 +39,14 @@ The agent loop in `llm_as_controller.py` guards against gpt-oss quirks:
 
 ```
 assistant_in_posthog/
-├── app.py                    # Gradio chat UI
-├── voice_app.py              # Voice chat UI: FastRTC handler, filler lines, interruptions
+├── app.py                    # Gradio page: text chat, and voice mode switched on at the bottom
 ├── assistant_runtime.py      # Runs llm_as_controller locally or on Modal (LLM_RUNTIME)
 ├── llm_as_controller.py      # Tool-calling agent (used by app.py and the evaluator)
 ├── llm.py                    # Older fixed pipeline: retrieve → rerank → answer
 ├── ingest.py                 # Scrape docs + handbook into the vector db
 ├── vector_db_ui.py           # Gradio UI to inspect the db: stats and a t-SNE plot of the vectors
 ├── modal_deploy/
-│   └── app.py                # llm_as_controller as a Modal class, with Ollama on a T4
+│   └── app.py                # llm_as_controller as a Modal class, with Ollama on an A10
 ├── vector_store/             # Chroma or Postgres behind one interface (VECTOR_STORE)
 ├── postgres_migration/       # Alembic schema and the Chroma → Postgres copy
 ├── constants/
@@ -55,10 +54,10 @@ assistant_in_posthog/
 ├── tools/
 │   └── retrieve_from_rag.py  # Similarity search on the db
 ├── voice/
-│   ├── stt.py                # Speech to text (Moonshine)
+│   ├── stt.py                # Speech to text (TinyASR)
 │   ├── tts.py                # Text to speech (Kokoro)
 │   ├── get_graph.py          # The voice turn as a LangGraph
-│   ├── graph.py              # answer() and drop_last_turn(): what voice_app.py calls
+│   ├── graph.py              # answer() and drop_last_turn(): what voice/handler.py calls
 │   └── utils/
 │       ├── fix_transcript.py # Fix speech-to-text mistakes with a small LLM
 │       └── clean_res.py      # Turn a markdown answer into text that TTS can read
@@ -134,14 +133,10 @@ uv run python vector_db_ui.py
 
 ### Voice chat
 
-```bash
-uv run python voice_app.py
-```
-
-Opens a voice chat in your browser: talk, pause, and the assistant answers out loud. The page shows a transcript of both sides, with the answer's links. It also needs `qwen3:1.7b` in Ollama (`ollama pull qwen3:1.7b`).
+Switch on **Voice mode** at the bottom of the chat page (`uv run python app.py`): talk, pause, and the assistant answers out loud. The voice chat has its own history, separate from the text chat's. It works on localhost only: WebRTC over the public share link would need HTTPS and a TURN server. The page shows a transcript of both sides, with the answer's links. It also needs `qwen3:1.7b` in Ollama (`ollama pull qwen3:1.7b`).
 
 ```
-mic → FastRTC (WebRTC, pause detection) → Moonshine (speech to text) → LangGraph → Kokoro (text to speech) → speaker
+mic → FastRTC (WebRTC, pause detection) → TinyASR (speech to text) → LangGraph → Kokoro (text to speech) → speaker
 ```
 
 The LangGraph in `voice/get_graph.py` runs once per turn:
@@ -155,20 +150,21 @@ START → fix_transcript → main → cleanup_text → save_turn → END
 - `cleanup_text`: turns the markdown answer into text to speak. Code blocks become "The code is shown on screen", links become "the link on screen", and tables are read row by row. The full answer is shown in the transcript.
 - `save_turn`: adds the question and answer to the session's history. Each browser connection is one `thread_id` in an `InMemorySaver`. The history is written only in this last node, so an interrupted turn is never saved.
 
-`voice_app.py` plays a filler line ("One moment, let me check the docs.") while the answer is written, and another every 8s. It waits at most 60s for the answer, and speaks an apology when it fails or times out. Talking over the assistant stops its audio once you pause. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
+`voice/handler.py` plays a filler line ("One moment, let me check the docs.") while the answer is written, and another every 8s. It waits at most 60s for the answer, and speaks an apology when it fails or times out. Talking over the assistant stops its audio as soon as you start talking. It cancels the answer if it is still being written, and drops the turn from the history if it was still being spoken.
 
-Pause detection checks 3s of audio at a time (`AlgoOptions` in `voice_app.py`): a chunk with over 2s of speech starts a turn, and a later chunk with under 1s of speech ends it. So anything under about 2s of speech gets no answer, and a reply can start up to about 3s after you stop talking.
+Pause detection checks 3s of audio at a time (`AlgoOptions` in `voice/handler.py`): a chunk with over 2s of speech starts a turn, and a later chunk with under 1s of speech ends it. So anything under about 2s of speech gets no answer, and a reply can start up to about 3s after you stop talking.
 
 Settings in `.env`, all optional:
 
 ```
-STT_MODEL_ARCH=BASE              # a Moonshine ModelArch name: TINY, BASE, or a *_STREAMING one
+STT_MODEL=en-ru-uk               # a tinyasr model ID with English: en-ru-uk, en-es-it-pt, en-fa or en-km
+STT_THREADS=4                    # CPU threads for speech to text
 TTS_VOICE=af_heart               # a Kokoro voice
 FIX_TRANSCRIPT_MODEL=qwen3:1.7b  # the Ollama model for fix_transcript; qwen3:8b fixes more, in about 1s
 OLLAMA_URL=http://localhost:11434
 ```
 
-Models download on the first run: Moonshine and the Kokoro ONNX files from Hugging Face. Kokoro's first load can take about 2 minutes.
+Models download on the first run: the TinyASR recognizer and its VAD (about 35 MB, from GitHub, checked by SHA-256) and the Kokoro ONNX files from Hugging Face. Kokoro's first load can take about 2 minutes.
 
 Limits of v1: English only; one user at a time; localhost only (WebRTC from another machine needs HTTPS and a TURN server); history is lost when the page reloads.
 
@@ -204,7 +200,7 @@ The evaluator imports `llm_as_controller` once per run, so code and prompt chang
 `modal_deploy/app.py` runs `llm_as_controller` unchanged inside a Modal class (`PostHogAssistant`), with methods `main` and `answer_question`. Only `llm_as_controller.py` and the packages it imports are shipped; `.env` files never are.
 
 - Ollama runs in the container, since `llm_as_controller` calls it at `localhost:11434`. `gpt-oss` and the Hugging Face models are cached in Modal volumes, so only the first start downloads them.
-- GPU: `T4` (16 GB). `gpt-oss` 20b with a 32k context, the embedding model and the reranker don't all fit, so Ollama runs some layers on the CPU: answers take ~40-50 s.
+- GPU: `A10` (24 GB). `gpt-oss` 20b with a 32k context, the embedding model and the reranker fit on the GPU. On a `T4` (16 GB) Ollama ran some layers on the CPU and answers took ~40-50 s.
 - The vector store is Postgres (`VECTOR_STORE=postgres` is set in the image): the local Chroma db isn't shipped. The Postgres server must be reachable from Modal, so not `localhost`.
 
 ```bash

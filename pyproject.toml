@@ -28,7 +28,6 @@ dependencies = [
     "markdown-it-py>=3.0.0",
     "mcp>=2.3.0",
     "modal>=1.7.0",
-    "moonshine-voice>=0.1.6",
     "openai>=2.54.0",
     "playwright>=1.64.0",
     "plotly>=7.1.0",
@@ -39,5 +38,6 @@ dependencies = [
     "sentence-transformers>=6.2.0",
     "snac>=1.2.1",
     "soundfile>=0.14.0",
+    "tinyasr>=0.2.0",
     "trafilatura>=2.3.1",
 ]

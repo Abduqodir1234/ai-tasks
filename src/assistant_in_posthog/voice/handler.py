@@ -1,25 +1,21 @@
 """
-Voice chat with the PostHog assistant (v1, English, local only).
+The voice mode of app.py: one turn of voice chat, run by FastRTC.
 
-Browser (Gradio) <-> WebRTC <-> FastRTC: ReplyOnPause waits for the user to stop talking,
-then respond() transcribes the turn (Moonshine), gets the answer from voice/graph.py,
+Browser <-> WebRTC <-> FastRTC: ReplyOnPause waits for the user to stop talking,
+then respond() transcribes the turn (TinyASR), gets the answer from voice/graph.py,
 and speaks it (Kokoro). A filler line plays while the answer is being written.
 
-Run from src/assistant_in_posthog:  uv run voice_app.py
+Import after load_dotenv: assistant_runtime reads LLM_RUNTIME, and voice reads its settings.
 """
 import asyncio
 import random
 import time
 from dataclasses import dataclass, field
 
-import gradio as gr
 import numpy as np
-from dotenv import load_dotenv
-from fastrtc import AdditionalOutputs, AlgoOptions, ReplyOnPause, Stream, get_current_context
+from fastrtc import AdditionalOutputs, AlgoOptions, ReplyOnPause, get_current_context
+from fastrtc.utils import split_output
 
-load_dotenv(override=True)
-
-# Imported after load_dotenv: assistant_runtime reads LLM_RUNTIME, voice reads its settings
 import assistant_runtime
 from dtos.voice_dto import VoiceAnswer
 from voice import graph, stt, tts
@@ -160,23 +156,54 @@ async def respond(audio: tuple[int, np.ndarray]):
     )
 
 
-stream = Stream(
-    ReplyOnPause(
+class BargeInReplyOnPause(ReplyOnPause):
+    """
+    ReplyOnPause stops the reply only when the user's interrupting turn ends (a pause after
+    speech), so the answer keeps playing while they talk. This stops the audio as soon as
+    voice detection says they started talking; the turn itself still starts at the pause.
+    """
+
+    def receive(self, frame: tuple[int, np.ndarray]) -> None:
+        was_talking = self.state.started_talking
+        super().receive(frame)
+        if self.can_interrupt and not was_talking and self.state.started_talking:
+            # Drop the audio already queued for the browser: a whole answer is synthesized
+            # faster than it plays, so most of it is usually waiting there
+            self.clear_queue()
+
+    def emit(self):
+        output = super().emit()
+        if self.can_interrupt and self.state.started_talking:
+            # The old reply runs until the pause closes it: drop its audio, keep the transcript
+            audio, additional_outputs = split_output(output)
+            if audio is not None:
+                return additional_outputs
+        return output
+
+    def copy(self):
+        # ReplyOnPause.copy builds a plain ReplyOnPause; FastRTC copies the handler per connection
+        return BargeInReplyOnPause(
+            self.fn,
+            self.startup_fn,
+            self.algo_options,
+            self.model_options,
+            self.can_interrupt,
+            self.expected_layout,
+            self.output_sample_rate,
+            self.output_frame_size,
+            self.input_sample_rate,
+            self.model,
+            self.needs_args,
+        )
+
+
+def make_handler() -> BargeInReplyOnPause:
+    """The FastRTC handler for app.py's WebRTC component."""
+    return BargeInReplyOnPause(
         respond,
         can_interrupt=True,
         # Voice detection checks 3s of audio at a time: a chunk with over 2s of speech starts
         # a turn, and a later chunk with under 1s of speech ends it. Shorter utterances never
         # start a turn, and a reply can start up to about 3s after the user stops talking.
         algo_options=AlgoOptions(audio_chunk_duration=1.5, started_talking_threshold=1.0, speech_threshold=1.0),
-    ),
-    modality="audio",
-    mode="send-receive",
-    additional_outputs=[gr.Chatbot(type="messages", label="Transcript")],
-    additional_outputs_handler=lambda _old, new: new,
-    ui_args={"title": "PostHog Voice Assistant"},
-)
-
-if __name__ == "__main__":
-    warmup()
-    # Local only: WebRTC outside localhost needs HTTPS and a TURN server
-    stream.ui.launch(inbrowser=True)
+    )

@@ -1,7 +1,7 @@
 """
 Fix speech-to-text mistakes in a transcript before it reaches the assistant.
 
-Moonshine writes what it hears: product names split or misspelled ("post hog", "next JS"),
+The speech-to-text model writes what it hears: product names split or misspelled ("post hog", "next JS"),
 filler words ("um", "you know"), repeated words and missing punctuation. A small local
 model rewrites the transcript into the question the user meant, without changing its meaning.
 On any failure the transcript is used as it is.

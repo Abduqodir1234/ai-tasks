@@ -31,9 +31,9 @@ OLLAMA_MODEL = "gpt-oss"
 OLLAMA_URL = "http://localhost:11434"
 OLLAMA_MODELS_DIR = "/ollama-models"
 HF_CACHE_DIR = "/hf-cache"
-# 16 GB. gpt-oss 20b (~13 GB) plus its 32k context, the embedding model and the
-# reranker don't all fit, so Ollama runs some layers on the CPU: answers are slower
-GPU = "T4"
+# 24 GB: gpt-oss 20b (~13 GB) plus its 32k context, the embedding model and the
+# reranker fit on the GPU. On a T4 (16 GB) Ollama ran some layers on the CPU
+GPU = "A10"
 
 # Kept in volumes, so they download once instead of on every cold start
 ollama_volume = modal.Volume.from_name(f"{APP_NAME}-ollama", create_if_missing=True)
